@@ -1,0 +1,30 @@
+[project]
+name = "housemap"
+version = "0.1.0"
+description = "Data pipeline for the global housing price heat map (open data -> H3/polygon vector tiles)"
+requires-python = ">=3.11"
+dependencies = [
+  "duckdb>=1.2",
+  "pyarrow>=17",
+  "pandas>=2.2",
+  "numpy>=1.26",
+  "h3>=4.1",
+  "shapely>=2.0",
+  "pyproj>=3.6",
+  "requests>=2.31",
+  "pyshp>=2.3",
+  "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["housemap*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

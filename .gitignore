@@ -1,0 +1,29 @@
+# data and build output
+data/
+build/
+web/public/data/
+web/dist/
+tmp/
+
+# python
+pipeline/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# node
+node_modules/
+.vite/
+*.tsbuildinfo
+coverage/
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+!.env.example
