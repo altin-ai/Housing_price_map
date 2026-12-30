@@ -110,6 +110,29 @@ def test_check_ppd_csv_rejects_anything_but_ppd(scratch: Path):
     assert good.exists()
 
 
+def test_downloads_go_through_the_shared_downloader_and_try_the_next_mirror(scratch: Path, monkeypatch):
+    asked = []
+
+    def fake_download(url, dest, **kwargs):
+        asked.append((url, kwargs["timeout"]))
+        if len(asked) == 1:
+            raise RuntimeError("503")  # the first mirror is down
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if "codepoint" in url.lower():
+            with zipfile.ZipFile(dest, "w") as z:
+                z.writestr("Data/CSV/ab.csv", "x")
+        else:
+            dest.write_text(ppd_line(1, 250000, "2024-05-01", "M1 1AA", "T"))
+        return dest
+
+    monkeypatch.setattr(uk_ppd, "download", fake_download)
+    raw = scratch / "raw-downloads"
+    pp = uk_ppd.download_ppd(2024, raw, log=lambda *_: None)
+    assert pp == raw / "pp-2024.csv" and len(asked) == 2 and asked[0][0] != asked[1][0]
+    cpo = uk_ppd.download_codepoint(raw, log=lambda *_: None)
+    assert zipfile.is_zipfile(cpo) and asked[-1][0] == uk_ppd.CODEPOINT_URL
+
+
 def test_check_funnel():
     uk_ppd.check_funnel({"standard_sales": 1000, "located": 999})
     with pytest.raises(RuntimeError, match="matched a Code-Point Open postcode"):

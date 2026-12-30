@@ -135,7 +135,7 @@ def download_ppd(year: int, raw_dir: Path, *, force: bool = False, log=print) ->
 
 def download_codepoint(raw_dir: Path, *, force: bool = False, log=print) -> Path:
     dest = raw_dir / "codepo_gb.zip"
-    _fetch(CODEPOINT_URL, dest, force=force, log=log)
+    download(CODEPOINT_URL, dest, force=force, timeout=120, log=log)
     if not zipfile.is_zipfile(dest):
         dest.unlink(missing_ok=True)
         raise RuntimeError("the Code-Point Open download is not a zip file (blocked, or the download link expired)")
