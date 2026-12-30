@@ -1,0 +1,109 @@
+# Housing price heat map
+
+A free, worldwide heat map of housing prices and neighbourhood quality that runs entirely in the browser.
+Search a place, pick what to colour, filter by home type, bedrooms and more, then zoom from countries down to
+neighbourhoods and streets.
+
+**Live site: <https://altin-ai.github.io/Housing_price_map/>**
+
+## What it does
+
+* **Heat map of any metric**, price by default: typical price, price per m², sales count, floor area, lot size,
+  price change, rent, income, price-to-income, owner-occupied share, vacancy, population and density.
+  Metrics a dataset does not carry are shown disabled instead of being faked.
+* **Search** by address, postcode / zip code, city and neighbourhood with autocomplete, typo correction
+  ("did you mean…") and recent searches. Cities and postcodes come from a bundled gazetteer that works offline;
+  streets and addresses come from the Photon geocoder (OpenStreetMap).
+* **Filters**: home type (apartment / condo, detached, semi-detached, terraced, …), bedrooms, and a range filter on
+  any metric (price, lot size, floor area, …).
+* **One scale everywhere.** Colours use a fixed global scale per metric (logarithmic for money, in USD or per m²),
+  so the same colour means the same value in Paris, Toronto and Leeds. Switch to **This view** to stretch the colours
+  over what is on screen instead.
+* **Compare** up to three pinned places side by side, and **Rankings** of the most / least expensive areas in view.
+* **Zoom-adaptive detail**: countries and regions first, then hexagonal cells and neighbourhoods, down to individual
+  postcodes where the data allows. Only the tiles in view are fetched (PMTiles range requests), so it stays fast.
+* **Currency, units and language** are detected from the browser and can be changed: any currency, m² or ft², and
+  English, Français, Español, Deutsch, Português and Italiano.
+* **Shareable links**: the metric, filters, scale, map position and pinned places live in the URL.
+
+## Data coverage and what the numbers mean
+
+Every area is drawn from the most detailed *open* data available for it, and the map says which kind it is.
+
+| Area | What the numbers are | Kind | Licence |
+|---|---|---|---|
+| France | Median sale price of recorded sales (DVF), 2023–2025, by hexagonal cell; price per m², floor area, lot size, bedrooms | observed | Licence Ouverte 2.0 |
+| England & Wales | Median sale price of recorded sales (HM Land Registry Price Paid Data), 2022–2025, by hexagonal cell; types only (no bedrooms or floor area in the source) | observed | Open Government Licence v3.0, OS OpenData |
+| Canada | Median owner-estimated dwelling value from the **2021 Census** by province, metro, municipality, tract and dissemination area; also rent, income, ownership and population | survey | Statistics Canada Open Licence, Open Government Licence – Canada |
+
+Things worth knowing before you rely on a number:
+
+* **Observed** means recorded sales. **Survey** means what owners said their home was worth on census day, which is
+  neither recent nor a sale price; the Canadian data is from 2021. **Estimated** (modelled) areas are drawn faded and
+  labelled as low confidence.
+* Small cells are smoothed toward the surrounding area, and cells with too few sales are left blank instead of guessed.
+* **Price change** (`g1`) compares the last 12 months with the 12 before and needs hundreds of sales per cell, so it
+  exists for coarse cells only.
+* Canada has prices down to the municipality only (province, metro area and municipality); the finer census-tract and
+  dissemination-area layers carry income, vacancy, population and density instead.
+* Walk, bike, transit and safety indexes are **not** available yet: the buttons are disabled rather than showing
+  proprietary Walk Score® numbers or invented ones.
+* Figures are indicative and are not valuations or advice.
+
+Per-dataset notes are in [`docs/datasets`](docs/datasets) and the pipeline ↔ web contract is in
+[`docs/DATA_CONTRACT.md`](docs/DATA_CONTRACT.md).
+
+## How it works
+
+```
+open data ──► pipeline/ (Python, DuckDB, H3, tippecanoe) ──► PMTiles + manifest.json ──► web/ (static site)
+```
+
+* **`pipeline/`** turns each source into vector tiles. Sales are aggregated into H3 hexagons at several resolutions
+  (one tile layer per resolution), area data keeps its official polygons. Money is stored in USD and areas in m², so
+  the web app can convert and compare freely. Each adapter writes a manifest entry describing its layers, zoom ranges,
+  metrics, facets, coverage and licence.
+* **`web/`** is a React + TypeScript + Vite app with MapLibre GL. It reads the manifest, plans which layers to draw at
+  each zoom for the chosen metric and filters, and fetches tiles straight from static files using HTTP range requests.
+  There is no server and no database. The basemap is [OpenFreeMap](https://openfreemap.org).
+* **Hosting** is GitHub Pages, free, from a GitHub Actions workflow that builds the data, assembles the site and
+  publishes it. The data is rebuilt monthly.
+
+## Run it locally
+
+Requirements: Node 24+, Python 3.11+, and [tippecanoe](https://github.com/felt/tippecanoe) 2.79 to build tiles.
+
+```sh
+# 1. build a dataset (downloads open data; --clean-raw deletes the downloads afterwards)
+cd pipeline
+python -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+python -m housemap.datasets.uk_ppd --clean-raw      # also: fr_dvf, ca_census, gazetteer
+python -m housemap.assemble                         # merges build/ into web/public/data
+
+# 2. run the app
+cd ../web
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # unit tests; `npm run typecheck` for the types
+```
+
+The pipeline tests run with `python -m pytest` in `pipeline/`.
+
+## Deploying your own copy
+
+1. Fork the repository and, in **Settings → Pages**, set the source to **GitHub Actions**.
+2. Run the **Build data and deploy** workflow (it also runs on every push to `main` and monthly).
+   Built data is cached per dataset, so ordinary pushes only rebuild the web app.
+3. Optional usage statistics: create a free [GoatCounter](https://www.goatcounter.com) site and set the repository
+   variable `GOATCOUNTER_CODE` to its code (or `CF_BEACON_TOKEN` for Cloudflare Web Analytics), then run the workflow.
+   Nothing is collected unless one of them is set. Statistics are cookie-free, never include the search text or the map
+   position, and respect Do Not Track and an opt-out in Settings.
+
+## Credits and licences
+
+The code is MIT licensed ([LICENSE](LICENSE)). The data stays under the licences above. Map tiles, geocoding and place
+names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors via OpenFreeMap and Photon;
+place names and postcodes also from [GeoNames](https://www.geonames.org) (CC BY 4.0). Contains HM Land Registry data ©
+Crown copyright and database right; contains OS data © Crown copyright and database right; contains Royal Mail data ©
+Royal Mail copyright and database right. Contains information licensed under the Open Government Licence v3.0.

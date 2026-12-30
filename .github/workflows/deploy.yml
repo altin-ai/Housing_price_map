@@ -1,0 +1,137 @@
+name: Build data and deploy
+
+# Builds every dataset from open data, assembles the static site and publishes it to GitHub Pages.
+# Built data is cached per dataset (keyed by month and by the code that builds it), so an ordinary push
+# only rebuilds the web app, while the monthly run and a pipeline change rebuild the data.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 5 20 * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Ignore cached data and rebuild every dataset
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  data:
+    name: Data · ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ matrix.minutes }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: fr-dvf
+            src: pipeline/housemap/datasets/fr_dvf.py
+            run: python -m housemap.datasets.fr_dvf --clean-raw
+            minutes: 90
+          - id: uk-ppd
+            src: pipeline/housemap/datasets/uk_ppd.py
+            run: python -m housemap.datasets.uk_ppd --clean-raw
+            minutes: 120
+          - id: ca-census
+            src: pipeline/housemap/datasets/ca_census.py
+            run: python -m housemap.datasets.ca_census --clean-raw
+            minutes: 90
+          - id: gazetteer
+            src: pipeline/housemap/datasets/gazetteer.py
+            run: python -m housemap.datasets.gazetteer --clean-raw
+            minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Month
+        id: when
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore built data
+        id: cache
+        if: ${{ !inputs.rebuild }}
+        uses: actions/cache@v6
+        with:
+          path: build
+          key: data-${{ matrix.id }}-${{ steps.when.outputs.month }}-${{ hashFiles('pipeline/pyproject.toml', 'pipeline/housemap/common/**', matrix.src) }}
+
+      - name: Set up the pipeline
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup-pipeline
+
+      - name: Build ${{ matrix.id }}
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: ${{ matrix.run }}
+
+      - name: Keep the result for the site job
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ matrix.id }}
+          path: build
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  site:
+    name: Assemble and build the site
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: build-*
+          merge-multiple: true
+          path: build
+
+      - uses: ./.github/actions/setup-pipeline
+        with:
+          tippecanoe: 'false'
+
+      - name: Merge the datasets into web/public/data
+        run: python -m housemap.assemble
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install, test and build the web app
+        working-directory: web
+        env:
+          VITE_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }}
+          VITE_CF_BEACON: ${{ vars.CF_BEACON_TOKEN }}
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
