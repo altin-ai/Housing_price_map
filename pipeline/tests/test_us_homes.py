@@ -7,6 +7,7 @@ import csv
 import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from types import SimpleNamespace
 import duckdb
 import numpy as np
 import pytest
+import requests
 import shapefile
 import shapely
 from shapely.geometry import Polygon, box
@@ -466,22 +468,79 @@ def test_newest_year_probes_newest_first(monkeypatch):
 
     def head(url, **kwargs):
         probed.append(url)
-        return SimpleNamespace(status_code=200 if "2024" in url else 401)  # 2025 answers 401 until it is published
+        return SimpleNamespace(status_code=200 if "2022" in url else 401)  # a vintage answers 401 until it is published
 
     monkeypatch.setattr(us.requests, "head", head)
-    assert us.newest_year(us.ACS_URL, range(2026, 2020, -1), table="b25077") == 2024
-    assert len(probed) == 3 and "2026" in probed[0] and "2025" in probed[1]
+    assert us.newest_year(us.TIGER_URL, range(2024, 2020, -1), kind="state") == 2022
+    assert len(probed) == 3 and "GENZ2024" in probed[0] and "GENZ2023" in probed[1]
 
     monkeypatch.setattr(us.requests, "head", lambda url, **kwargs: SimpleNamespace(status_code=404))
     with pytest.raises(RuntimeError, match="no vintage"):
-        us.newest_year(us.ACS_URL, range(2026, 2022, -1), table="b25077")
+        us.newest_year(us.TIGER_URL, range(2024, 2022, -1), kind="state")
+
+
+def http_error(status: int) -> requests.HTTPError:
+    return requests.HTTPError(f"{status} Error", response=SimpleNamespace(status_code=status))
+
+
+def fake_acs_server(monkeypatch, online: dict[int, int | None], failure=None):
+    """Replace the downloader: `online[year]` tables of that vintage exist (None: all), the others answer 401; years not
+    listed answer 404. Returns the list of requested (year, table)."""
+    asked = []
+    order = list(us.ACS_TABLES)
+
+    def fake_download(url, dest, **kwargs):
+        year, table = re.search(r"acsdt5y(\d{4})-(\w+)\.dat", url).groups()
+        asked.append((int(year), table))
+        if failure is not None and int(year) == failure[0]:
+            raise failure[1]
+        if int(year) not in online:
+            raise http_error(404)
+        count = online[int(year)]
+        if count is not None and order.index(table) >= count:
+            raise http_error(401)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(f"{year} {table}")
+        return dest
+
+    monkeypatch.setattr(us, "download", fake_download)
+    return asked
+
+
+def test_fetch_acs_skips_a_vintage_that_is_only_partly_online(scratch: Path, monkeypatch):
+    raw = scratch / "raw-acs"
+    asked = fake_acs_server(monkeypatch, {2025: 1, 2024: None, 2023: None})  # 2025: the first table only, 404 for 2026
+    assert us.fetch_acs(raw, range(2026, 2020, -1)) == 2024
+    assert asked[:3] == [(2026, "b25077"), (2025, "b25077"), (2025, "b25064")]  # stops at the first missing table
+    folder = us.acs_folder(raw, 2024)
+    assert {p.name for p in folder.glob("*.dat")} == {f"{t}.dat" for t in us.ACS_TABLES}
+    assert all((folder / f"{t}.dat").read_text() == f"2024 {t}" for t in us.ACS_TABLES)  # nothing of 2025 mixed in
+    assert not any(y == 2023 for y, _ in asked)  # the newest complete vintage wins
+
+
+def test_fetch_acs_takes_the_newest_vintage_when_it_is_complete(scratch: Path, monkeypatch):
+    asked = fake_acs_server(monkeypatch, {2025: None, 2024: None})
+    assert us.fetch_acs(scratch / "raw-acs-new", range(2026, 2020, -1)) == 2025
+    assert {y for y, _ in asked} == {2026, 2025}
+
+
+def test_fetch_acs_fails_loudly(scratch: Path, monkeypatch):
+    fake_acs_server(monkeypatch, {2024: 3})
+    with pytest.raises(RuntimeError, match="no ACS 5-year vintage"):
+        us.fetch_acs(scratch / "raw-acs-partial", [2025, 2024])  # nothing complete: pinning an unpublished year fails
+    with pytest.raises(RuntimeError, match="no ACS 5-year vintage"):
+        us.fetch_acs(scratch / "raw-acs-pinned", [2026])
+
+    fake_acs_server(monkeypatch, {2025: None, 2024: None}, failure=(2025, http_error(503)))
+    with pytest.raises(requests.HTTPError):  # a server error is not "not published": do not fall back silently
+        us.fetch_acs(scratch / "raw-acs-503", range(2026, 2020, -1))
 
 
 def test_tiger_file_takes_the_newest_vintage_that_exists(scratch: Path, monkeypatch):
     monkeypatch.setattr(us.requests, "head",
                         lambda url, **kwargs: SimpleNamespace(status_code=200 if "GENZ2020" in url else 404))
     fetched = []
-    monkeypatch.setattr(us, "fetch", lambda url, dest, tries=3: fetched.append(url) or dest)
+    monkeypatch.setattr(us, "fetch", lambda url, dest: fetched.append(url) or dest)
     us.tiger_file("zcta520", scratch / "raw-vintage", 2024)  # ZIP code areas are only published for 2020
     assert fetched == ["https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_zcta520_500k.zip"]
 
@@ -533,13 +592,14 @@ def zori_rows(level: str) -> list[list]:
     return [zip_row(int(z), city, st, monthly(v)) for z, (city, st, v) in E2E_RENT_ZIPS.items()]
 
 
-def write_acs_tables(raw: Path, records: dict[str, dict]) -> None:
+def write_acs_tables(folder: Path, records: dict[str, dict]) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
     for table, columns in us.ACS_TABLES.items():
         lines = ["|".join(["GEO_ID", "NAME", *columns, "B00000_M001"])]
         for gid, rec in records.items():
             cells = ["" if rec.get(c) is None else repr(rec[c]) for c in columns]
             lines.append("|".join([gid, "name", *cells, "9"]))
-        (raw / f"{table}.dat").write_bytes(("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8"))
+        (folder / f"{table}.dat").write_bytes(("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8"))
 
 
 def prepare_raw(root: Path) -> Path:
@@ -561,7 +621,7 @@ def prepare_raw(root: Path) -> Path:
     for level in us.ZORI_LEVELS:
         name = us.ZORI_URL.format(level=us.ZILLOW_LEVEL[level]).rsplit("/", 1)[1]
         write_csv(raw / "zillow" / name, INFO[level] + MONTHS, zori_rows(level))
-    write_acs_tables(raw, E2E_ACS)
+    write_acs_tables(us.acs_folder(raw, 2024), E2E_ACS)
     return raw
 
 

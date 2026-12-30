@@ -199,10 +199,10 @@ def read_acs(path: Path, columns: tuple[str, ...]) -> dict[tuple[str, str], dict
     return out
 
 
-def read_acs_tables(raw: Path) -> dict[tuple[str, str], dict[str, float | None]]:
+def read_acs_tables(folder: Path) -> dict[tuple[str, str], dict[str, float | None]]:
     merged: dict[tuple[str, str], dict[str, float | None]] = {}
     for table, columns in ACS_TABLES.items():
-        for key, vals in read_acs(raw / f"{table}.dat", columns).items():
+        for key, vals in read_acs(folder / f"{table}.dat", columns).items():
             merged.setdefault(key, {}).update(vals)
     return merged
 
@@ -466,15 +466,8 @@ def write_level(level: Level, attrs: list[dict], geoms: np.ndarray, props: dict,
 
 
 # --------------------------------------------------------------------------------------------- download
-def fetch(url: str, dest: Path, tries: int = 3) -> Path:
-    for attempt in range(tries):
-        try:
-            return download(url, dest, timeout=900)
-        except (requests.RequestException, OSError):
-            if attempt == tries - 1:
-                raise
-            time.sleep(5 * 2**attempt)
-    raise AssertionError("unreachable")
+def fetch(url: str, dest: Path) -> Path:
+    return download(url, dest, timeout=900)
 
 
 def newest_year(template: str, years: range | list[int], **fmt) -> int:
@@ -485,6 +478,40 @@ def newest_year(template: str, years: range | list[int], **fmt) -> int:
         if r.status_code == 200:
             return y
     raise RuntimeError(f"no vintage of {template.format(year='<year>', **fmt)} found")
+
+
+# what the Census file server answers for a table of a vintage that is not (fully) online yet
+NOT_ONLINE = (401, 403, 404)
+
+
+def acs_folder(raw: Path, year: int) -> Path:
+    return raw / f"acs{year}"
+
+
+def fetch_acs_vintage(year: int, folder: Path) -> str | None:
+    """Download every table of one ACS vintage; "<table> (<status>)" for the first one that is not online, else None."""
+    for table in ACS_TABLES:
+        try:
+            fetch(ACS_URL.format(year=year, table=table), folder / f"{table}.dat")
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code not in NOT_ONLINE:
+                raise
+            return f"{table} ({e.response.status_code})"
+    return None
+
+
+def fetch_acs(raw: Path, years: range | list[int]) -> int:
+    """The newest vintage in `years` (newest first) with all its tables downloaded into `acs_folder(raw, year)`.
+
+    The Bureau publishes a vintage table by table, so one table being online says nothing about the others (the 2025
+    vintage had B25077 but answered 401 for B25064); a vintage is used only when every table comes down, otherwise the
+    previous one is tried. Tables of different vintages are never mixed."""
+    for year in years:
+        missing = fetch_acs_vintage(year, acs_folder(raw, year))
+        if missing is None:
+            return year
+        print(f"ACS {year}: {missing} is not online, trying the previous vintage", flush=True)
+    raise RuntimeError("no ACS 5-year vintage in " + ", ".join(map(str, years)) + " has all of " + ", ".join(ACS_TABLES))
 
 
 def tiger_file(kind: str, raw: Path, acs_year: int) -> Path:
@@ -534,10 +561,8 @@ def main() -> None:
     stage.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
-    acs_year = args.acs_year or newest_year(ACS_URL, range(date.today().year, 2020, -1), table="b25077")
+    acs_year = fetch_acs(raw, [args.acs_year] if args.acs_year else range(date.today().year, 2020, -1))
     print(f"ACS {acs_year - 4}-{acs_year} 5-year estimates", flush=True)
-    for table in ACS_TABLES:
-        fetch(ACS_URL.format(year=acs_year, table=table), raw / f"{table}.dat")
     state_attrs, state_geoms = drop_territories("st", *read_shapes(tiger_file("state", raw, acs_year)))
     county_attrs, county_geoms = drop_territories("co", *read_shapes(tiger_file("county", raw, acs_year)))
     state_fips = {a["NAME"]: str(a["STATEFP"]) for a in state_attrs}
@@ -566,7 +591,7 @@ def main() -> None:
             zori[lvl], _ = read_zillow(zillow_file(ZORI_URL.format(level=ZILLOW_LEVEL[lvl]), raw), lvl)
     print(f"Zillow {latest[:7]}: " + ", ".join(f"{lvl} {len(zhvi[lvl][''])}" for lvl in zhvi), flush=True)
 
-    acs = read_acs_tables(raw)
+    acs = read_acs_tables(acs_folder(raw, acs_year))
     land: dict[tuple[str, str], float] = {}
     for lvl, attrs in (("st", state_attrs), ("co", county_attrs)):
         land.update({(lvl, feature_id(lvl, a)): land_km2(a) for a in attrs if land_km2(a)})

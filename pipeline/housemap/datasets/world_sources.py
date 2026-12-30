@@ -12,7 +12,6 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import pandas as pd
-import requests
 
 from ..common.config import DATA_RAW
 from ..common.download import download
@@ -46,15 +45,7 @@ def cached(url: str, name: str, *, max_age_days: float | None = None, timeout: i
     path = RAW / name
     if max_age_days is not None and path.exists() and (time.time() - path.stat().st_mtime) > max_age_days * 86400:
         path.unlink()
-    for attempt in range(4):  # the corporate proxy and the World Bank API drop connections now and then
-        try:
-            return download(url, path, timeout=timeout)
-        except (requests.RequestException, OSError) as e:
-            if attempt == 3:
-                raise
-            print(f"  retry {attempt + 1} for {name}: {type(e).__name__}")
-            time.sleep(3 * (attempt + 1))
-    raise AssertionError("unreachable")
+    return download(url, path, timeout=timeout)
 
 
 # ---------------------------------------------------------------------------- Natural Earth

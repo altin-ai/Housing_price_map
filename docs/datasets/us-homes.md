@@ -34,8 +34,10 @@ only (`facets: "base"`). The client does that on its own from the manifest (`fac
 | TIGER / cartographic boundary files, 1:500k | `www2.census.gov/geo/tiger/GENZ<Y>/shp/cb_<Y>_us_{state,county,tract}_500k.zip`; ZCTAs only exist as `GENZ2020 ... cb_2020_us_zcta520_500k.zip` | polygons, land area (`den`) and names |
 
 No key, account or login is used: the Census **API** needs a key, so the ACS comes from the bulk files instead. The newest
-ACS vintage and the newest TIGER vintage are found by probing (`newest_year`, `tiger_file`), so the monthly refresh picks up
-new releases.
+ACS vintage is the newest one whose seven tables **all** download: the Bureau publishes a vintage table by table (when
+2025 came out, B25077 was online while B25064 still answered 401), so an incomplete vintage is skipped and the previous
+one is used (`fetch_acs`; the tables of one vintage live in `raw/acs<Y>/`, never mixed). The TIGER vintage is the newest
+one not newer than the ACS vintage (`tiger_file`). The monthly refresh therefore picks up new releases by itself.
 
 Licences: Census Bureau data is a US Government work (public domain). **Zillow Research data is published with "© Zillow
 Group" and no explicit open licence on the data page**, so the site attributes Zillow wherever the data is used and the
@@ -94,4 +96,4 @@ python -m housemap.datasets.us_homes --levels st,co --states 06 --skip-tiles   #
 ```
 
 The first run downloads about 750 MB of Zillow files plus the ACS and TIGER files. The build peaks at about 2.8 GB of memory.
-`--acs-year` pins a release instead of probing for the newest one.
+`--acs-year` pins a release instead of looking for the newest complete one (it then fails if that release is not online).

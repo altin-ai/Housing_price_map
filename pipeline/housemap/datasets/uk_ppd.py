@@ -31,7 +31,6 @@ import duckdb
 import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
-import requests
 from pyproj.transformer import TransformerGroup
 
 from ..common.config import DATA_RAW, DATA_STAGE, ensure_dirs
@@ -119,27 +118,13 @@ def check_ppd_csv(path: Path) -> None:
         raise RuntimeError(f"{path.name} is not a Price Paid Data CSV (16 quoted columns, no header)")
 
 
-def _fetch(url: str, dest: Path, *, force: bool, log, attempts: int = 3) -> Path:
-    """`download` with a few retries for connection resets and 5xx answers (client errors fail at once)."""
-    for attempt in range(1, attempts + 1):
-        try:
-            return download(url, dest, force=force, timeout=120, log=log)
-        except requests.RequestException as e:
-            status = getattr(getattr(e, "response", None), "status_code", None)
-            if attempt == attempts or (status is not None and status < 500):
-                raise
-            log(f"  {dest.name}: {e}; retrying ({attempt}/{attempts - 1})")
-            time.sleep(5 * attempt)
-    raise AssertionError("unreachable")
-
-
 def download_ppd(year: int, raw_dir: Path, *, force: bool = False, log=print) -> Path:
     dest = raw_dir / f"pp-{year}.csv"
     errors = []
     for template in PPD_URLS:
         url = template.format(year=year)
         try:
-            _fetch(url, dest, force=force, log=log)
+            download(url, dest, force=force, timeout=120, log=log)
             check_ppd_csv(dest)
             return dest
         except Exception as e:  # noqa: BLE001 - try the next mirror
