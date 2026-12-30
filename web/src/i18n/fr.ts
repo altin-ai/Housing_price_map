@@ -209,11 +209,12 @@ const fr: Partial<Record<Key, string>> = {
   'about.credits': 'Carte, recherche et outils',
   'about.privacy': 'Confidentialité',
   'about.privacy.text': 'La carte fonctionne dans votre navigateur et aucun compte n’est nécessaire. Lorsque vous effectuez une recherche, le texte saisi est envoyé aux géocodeurs Photon et Nominatim (données OpenStreetMap), et un clic sur un lieu envoie ses coordonnées à Photon pour en trouver le nom. Vos paramètres et vos recherches récentes restent sur votre appareil.',
-  'about.privacy.analyticsOn': 'Des statistiques de pages vues anonymes et sans cookie sont collectées. Vous pouvez vous y opposer dans les Paramètres.',
+  'about.privacy.analyticsOn': 'Des statistiques anonymes et sans cookie sont collectées : les pages vues et les fonctions utilisées, jamais vos recherches ni les lieux que vous regardez. Vous pouvez vous y opposer dans les Paramètres.',
   'about.privacy.analyticsOff': 'Aucune statistique d’utilisation n’est collectée.',
   'about.disclaimer': 'Avertissement',
   'about.disclaimer.text': 'Les chiffres sont indicatifs, peuvent être obsolètes et ne constituent ni une évaluation ni un conseil. Vérifiez toujours auprès de sources locales avant de prendre une décision.',
   'about.source': 'Code source et pipeline de données sur GitHub',
+  'about.pricesList': 'Prix du logement par pays et par ville, en texte (anglais)',
 
   'search.placeholder': 'Rechercher adresse, ville, quartier ou code postal',
   'search.inputLabel': 'Rechercher des lieux',

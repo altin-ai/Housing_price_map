@@ -125,26 +125,39 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
+      - id: pages
+        uses: actions/configure-pages@v6
+
       - name: Install, test and build the web app
         working-directory: web
         env:
+          SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           VITE_GOATCOUNTER: ${{ vars.GOATCOUNTER_CODE }}
           VITE_CF_BEACON: ${{ vars.CF_BEACON_TOKEN }}
         run: |
           npm ci
           npm test
           npm run build
-
-      - uses: actions/configure-pages@v6
+          test -s dist/sitemap.xml
+          npm run build:mirror
 
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mirror
+          path: web/dist-mirror
+          retention-days: 7
+
   deploy:
     name: Publish to GitHub Pages
     needs: site
     runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write
       id-token: write
@@ -154,3 +167,46 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  mirror:
+    name: Publish the mirror to Cloudflare Pages
+    needs: deploy
+    if: vars.CLOUDFLARE_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: ${{ vars.CLOUDFLARE_PROJECT }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mirror
+          path: mirror
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Create the project on the first run
+        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch=main || echo "Not created; it probably exists already."
+
+      - name: Upload the mirror
+        run: npx --yes wrangler@4 pages deploy mirror --project-name="$PROJECT" --branch=main
+
+  announce:
+    name: Tell search engines about the pages
+    needs: deploy
+    # The figures only change when the data is rebuilt, so an ordinary push is not announced.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    env:
+      SITE_URL: ${{ vars.SITE_URL || needs.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node web/scripts/indexnow.mjs

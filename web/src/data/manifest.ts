@@ -83,7 +83,11 @@ export interface Manifest {
   datasets: Dataset[]
 }
 
-export const absUrl = (rel: string): string => new URL(rel, document.baseURI).href
+/** Where `data/` lives: next to the page, or on the main site for a mirror (see scripts/make-mirror.mjs). */
+const dataHome = (): string =>
+  document.querySelector<HTMLMetaElement>('meta[name="hm-data-home"]')?.content || document.baseURI
+
+export const absUrl = (rel: string): string => new URL(rel, dataHome()).href
 
 export async function loadManifest(): Promise<Manifest> {
   const res = await fetch(absUrl('data/manifest.json'), { cache: 'no-cache' })

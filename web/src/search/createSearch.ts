@@ -1,3 +1,4 @@
+import { absUrl } from '../data/manifest'
 import { Gazetteer, type CoreData } from './gazetteer'
 import { MAX_ROWS, mergeCandidates, scoreExternal, suggestSpelling } from './merge'
 import { fetchNominatim } from './nominatim'
@@ -6,7 +7,7 @@ import { PostalStore, postalReadings, searchPostal, type Fetcher, type PostalDes
 import type { Candidate, SearchContext, Suggestion } from './types'
 
 export interface SearchOptions {
-  /** Where `index.json`, `core.json` and `postal/` live. Default `./data/gazetteer/`. */
+  /** Where `index.json`, `core.json` and `postal/` live. Default `data/gazetteer/` of the site's data. */
   base?: string
   /** Defaults to the global `fetch`. */
   fetch?: Fetcher
@@ -73,7 +74,7 @@ interface Backend {
 const RETRY_AFTER_MS = 30_000
 const POSTAL_LOAD_DELAY_MS = 150
 
-export const DEFAULT_BASE = './data/gazetteer/'
+export const DEFAULT_BASE = absUrl('data/gazetteer/')
 
 const defaultFetch: Fetcher = (input, init) => globalThis.fetch(input, init)
 

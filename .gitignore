@@ -3,6 +3,7 @@
 /build/
 /web/public/data/
 /web/dist/
+/web/dist-mirror/
 /tmp/
 
 # python

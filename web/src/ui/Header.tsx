@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useT } from '../i18n'
+import { track } from '../lib/analytics'
 import { mapRef } from '../map/instance'
 import { hashFor, useStore } from '../state/store'
 import { IconInfo, IconLink, IconMenu, IconSettings } from './icons'
@@ -31,6 +32,7 @@ export function Header({ search }: { search: ReactNode }) {
     const state = useStore.getState()
     const url = `${location.origin}${location.pathname}${hashFor(state, mapRef.get()?.getView() ?? null)}`
     const ok = await copyText(url)
+    track('share')
     setCopied(ok ? 'ok' : 'fail')
     if (!ok) window.prompt(t('header.shareManual'), url)
   }

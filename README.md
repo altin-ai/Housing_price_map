@@ -112,7 +112,34 @@ The pipeline tests run with `python -m pytest` in `pipeline/`.
 3. Optional usage statistics: create a free [GoatCounter](https://www.goatcounter.com) site and set the repository
    variable `GOATCOUNTER_CODE` to its code (or `CF_BEACON_TOKEN` for Cloudflare Web Analytics), then run the workflow.
    Nothing is collected unless one of them is set. Statistics are cookie-free, never include the search text or the map
-   position, and respect Do Not Track and an opt-out in Settings.
+   position, and respect Do Not Track and an opt-out in Settings. GoatCounter shows page views, countries, referring
+   sites and, as `app/…` events, which features people use (metrics, filters, panels, search, pins, sharing).
+
+## Search engines
+
+The build adds a text page for every country with a price and for the larger cities with local data (`web/src/pages`),
+plus `sitemap.xml`, because a map alone gives search engines nothing to read. The figures come from the same tiles as
+the map. After each data rebuild the workflow announces the pages to Bing, Yandex and others through
+[IndexNow](https://www.indexnow.org). Google has to be told once by hand:
+
+1. In [Google Search Console](https://search.google.com/search-console) add the site as a **URL prefix** property and
+   choose the **HTML tag** method.
+2. Set the repository variable `GOOGLE_SITE_VERIFICATION` to the tag's `content` value and run the workflow.
+3. Press **Verify**, then submit `sitemap.xml` under **Sitemaps**.
+
+## A mirror on another host
+
+`npm run build:mirror` makes `web/dist-mirror` from a finished build: the whole site without the map data, which it
+reads from the main site. At about 8 MB it fits any free static host. It names the main site as canonical, so the copies
+count as one site in search results. If the main site is down, the mirror opens but has no data.
+
+The workflow publishes it to Cloudflare Pages when these are set under **Settings → Secrets and variables → Actions**:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Variable | `CLOUDFLARE_PROJECT` | a project name; the address becomes `<name>.pages.dev` |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | the account ID from the Cloudflare dashboard |
+| Secret | `CLOUDFLARE_API_TOKEN` | an API token with the permission Account · Cloudflare Pages · Edit |
 
 ## Credits and licences
 

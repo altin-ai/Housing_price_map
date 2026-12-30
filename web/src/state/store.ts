@@ -173,14 +173,19 @@ export const useStore = create<AppState>()((set, get) => ({
     track(`type:${type || 'any'}`)
     set({ type })
   },
-  setBeds: (beds) => set({ beds }),
-  setRange: (metric, lo, hi) =>
+  setBeds: (beds) => {
+    track(`beds:${beds ?? 'any'}`)
+    set({ beds })
+  },
+  setRange: (metric, lo, hi) => {
+    track(`filter:${metric}`)
     set((s) => {
       const ranges = { ...s.ranges }
       if (lo === null && hi === null) delete ranges[metric]
       else ranges[metric] = [lo, hi]
       return { ranges }
-    }),
+    })
+  },
   removeRange: (metric) =>
     set((s) => {
       const ranges = { ...s.ranges }
@@ -214,6 +219,7 @@ export const useStore = create<AppState>()((set, get) => ({
     const linkSettings = { ...get().linkSettings }
     for (const k of Object.keys(patch) as (keyof Settings)[]) delete linkSettings[k as keyof typeof linkSettings]
     set({ settings, linkSettings })
+    for (const k of ['currency', 'areaUnit', 'lang'] as const) if (k in patch) track(`${k}:${patch[k] ?? 'auto'}`)
   },
   setView: (view) => set({ view }),
   setPlan: (plan) => set({ plan }),
@@ -226,10 +232,16 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setTop: (top) => set({ top }),
   setHover: (hover) => set({ hover }),
-  setSelected: (selected) => set({ selected }),
+  setSelected: (selected) => {
+    if (selected) track('place-details')
+    set({ selected })
+  },
   clearInitialView: () => set({ initialView: null }),
 
-  setPanel: (panel) => set({ panel }),
+  setPanel: (panel) => {
+    track(`panel:${panel}`)
+    set({ panel })
+  },
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),

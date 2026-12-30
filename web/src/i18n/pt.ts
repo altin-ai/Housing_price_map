@@ -209,11 +209,12 @@ const pt: Partial<Record<Key, string>> = {
   'about.credits': 'Mapa, busca e ferramentas',
   'about.privacy': 'Privacidade',
   'about.privacy.text': 'O mapa roda no seu navegador e não é preciso ter conta. Quando você faz uma busca, o texto digitado é enviado aos geocodificadores Photon e Nominatim (dados do OpenStreetMap), e clicar em um lugar envia suas coordenadas ao Photon para descobrir o nome dele. Suas configurações e buscas recentes ficam no seu dispositivo.',
-  'about.privacy.analyticsOn': 'São coletadas estatísticas anônimas de visualização de páginas, sem cookies. Você pode desativar em Configurações.',
+  'about.privacy.analyticsOn': 'São coletadas estatísticas anônimas e sem cookies: páginas vistas e recursos usados, nunca o que você pesquisa nem os lugares que olha. Você pode desativar em Configurações.',
   'about.privacy.analyticsOff': 'Nenhuma estatística de uso é coletada.',
   'about.disclaimer': 'Aviso legal',
   'about.disclaimer.text': 'Os valores são indicativos, podem estar desatualizados e não constituem avaliação nem aconselhamento. Confira sempre fontes locais antes de tomar decisões.',
   'about.source': 'Código-fonte e pipeline de dados no GitHub',
+  'about.pricesList': 'Preços de imóveis por país e cidade, em texto (inglês)',
 
   'search.placeholder': 'Buscar endereço, cidade, bairro ou código postal',
   'search.inputLabel': 'Buscar lugares',

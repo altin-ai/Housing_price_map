@@ -59,6 +59,7 @@ export function Sidebar() {
         )}
         {panel === 'top' && <TopAreas />}
         {panel === 'compare' && <ComparePanel />}
+        <p className="hm-hint"><a href="./prices/">{t('about.pricesList')}</a></p>
       </div>
     </aside>
   )

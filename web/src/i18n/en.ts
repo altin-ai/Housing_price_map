@@ -209,11 +209,12 @@ export const en = {
   'about.credits': 'Map, search and tools',
   'about.privacy': 'Privacy',
   'about.privacy.text': 'The map runs in your browser and no account is needed. When you search, the text you type is sent to the Photon and Nominatim geocoders (OpenStreetMap data) and clicking a place sends its coordinates to Photon to find its name. Your settings and recent searches stay on your device.',
-  'about.privacy.analyticsOn': 'Anonymous, cookie-free page-view statistics are collected. You can opt out in Settings.',
+  'about.privacy.analyticsOn': 'Anonymous, cookie-free statistics are collected: page views and which features are used, never what you search for or where you look. You can opt out in Settings.',
   'about.privacy.analyticsOff': 'No usage statistics are collected.',
   'about.disclaimer': 'Disclaimer',
   'about.disclaimer.text': 'Figures are indicative, can be out of date, and are not valuations or advice. Always check local sources before making decisions.',
   'about.source': 'Source code and data pipeline on GitHub',
+  'about.pricesList': 'Home prices by country and city, as text',
 
   'search.placeholder': 'Search address, city, neighbourhood or postcode',
   'search.inputLabel': 'Search places',
