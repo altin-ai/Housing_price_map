@@ -44,6 +44,7 @@ from housemap.common.bounds import coverage, polygon_points
 from housemap.common.config import DATA_RAW, DATA_STAGE, USER_AGENT, ensure_dirs
 from housemap.common.download import download
 from housemap.common.fx import fetch_fx, rate
+from housemap.common.geom import repair_geometry
 from housemap.common.manifest import validate_entry, write_dataset_manifest
 
 DATASET_ID = "ca-census"
@@ -417,23 +418,6 @@ def fetch_level(level: Level, raw: Path, uids: list[str] | None = None, workers:
         return list(pool.map(page, specs))
 
 
-def repair_geometry(g: shapely.Geometry, min_area: float = 1.0) -> shapely.Geometry:
-    """Valid polygonal geometry without collapsed parts/holes (< `min_area` m2): server-side generalisation can leave
-    self-intersections and zero-area rings, which break the coverage simplifier."""
-    if not g.is_valid:
-        g = shapely.make_valid(g)
-    polys, stack = [], [g]
-    while stack:
-        x = stack.pop()
-        if x.geom_type == "Polygon":
-            if x.area >= min_area:
-                holes = [r for r in x.interiors if shapely.Polygon(r).area >= min_area]
-                polys.append(x if len(holes) == len(x.interiors) else shapely.Polygon(x.exterior, holes))
-        elif hasattr(x, "geoms"):
-            stack.extend(x.geoms)
-    return polys[0] if len(polys) == 1 else shapely.MultiPolygon(polys)
-
-
 def load_level(pages: list[Path]) -> tuple[list[dict], np.ndarray]:
     """Parse cached pages -> (attribute dicts, repaired geometry array in metres)."""
     attrs, geoms = [], []
@@ -609,8 +593,9 @@ def main() -> None:
         rows += st["features"]
         if st["cover"]:
             cover = st["cover"]
+        split = tuple(m for m in ("p", "n") if m in lvl.metrics)  # `rent` etc. have no type / bedroom split
         layers.append(AreaLayer(lvl.id, lvl.label, path, lvl.minzoom, lvl.maxzoom, lvl.metrics, facets=lvl.facets,
-                                extend=lvl.extend, bed_metrics=tuple(m for m in ("p", "n") if m in lvl.metrics)))
+                                extend=lvl.extend, bed_metrics=split, facet_metrics=split))
         del attrs, geoms
     layers.sort(key=lambda l: list(LEVELS).index(l.id))  # coarse to fine, as drawn by the web client
     sanity_report(props, tables, cad_per_usd, names)

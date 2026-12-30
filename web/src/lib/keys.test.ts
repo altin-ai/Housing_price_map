@@ -81,6 +81,14 @@ describe('detailHasKey', () => {
     expect(detailHasKey(ds, d, 'm', 'A')).toBe(true)
   })
 
+  it('only splits the metrics the layer says it splits, by type or bedrooms', () => {
+    const d = detail(['p', 'rent'], { facets: 'all', facetMetrics: ['p'] })
+    expect(detailHasKey(ds, d, 'p', 'A')).toBe(true)
+    expect(detailHasKey(ds, d, 'rent', 'A')).toBe(false)
+    expect(detailHasKey(ds, d, 'rent', '2')).toBe(false)
+    expect(detailHasKey(ds, d, 'rent', '')).toBe(true)
+  })
+
   it('does not offer splits the dataset does not have at all', () => {
     expect(detailHasKey(uk(), detail(['p'], { facets: 'all' }), 'p', '2')).toBe(false)
   })

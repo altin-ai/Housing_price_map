@@ -32,6 +32,9 @@ class AreaLayer:
     extend: int = 0  # extra tile zooms (the style keeps showing the layer there)
     file: str = "main"
     bed_metrics: tuple[str, ...] | None = None  # metrics available for bedroom facets (default: all `metrics`)
+    # metrics that carry any type / bedroom facet at all (default: every facetable metric of the layer); a facetable
+    # metric left out (e.g. `rent` published for all homes only) is then shown for all homes, flagged as approximate
+    facet_metrics: tuple[str, ...] | None = None
     detail: dict = field(default_factory=dict)  # free-form extras copied into the manifest (e.g. {"idProp": "id"})
 
     @property
@@ -42,6 +45,8 @@ class AreaLayer:
         facets = list(self.facets) if isinstance(self.facets, tuple) else self.facets
         core = {"facets": facets, "metrics": list(self.metrics),
                 "bedMetrics": list(self.bed_metrics if self.bed_metrics is not None else self.metrics)}
+        if self.facet_metrics is not None:
+            core["facetMetrics"] = list(self.facet_metrics)
         return {"id": self.id, "kind": "area", "level": self.level, "file": self.file, "minzoom": self.minzoom,
                 "maxzoom": self.maxzoom, "extend": self.extend, "core": core, "ext": None, **self.detail}
 

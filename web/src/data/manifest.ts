@@ -6,7 +6,10 @@ export type FacetSpec = 'all' | 'types' | 'base' | string[]
 export interface Detail {
   facets: FacetSpec
   metrics: string[]
+  /** Metrics that carry bedroom splits; absent = every metric the facets allow. */
   bedMetrics?: string[]
+  /** Metrics that carry any type or bedroom split; absent = every transaction statistic the facets allow. */
+  facetMetrics?: string[]
   minN?: number
   minNFacet?: number
 }

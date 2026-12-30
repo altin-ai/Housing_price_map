@@ -17,7 +17,7 @@ neighbourhoods and streets.
 * **Filters**: home type (apartment / condo, detached, semi-detached, terraced, …), bedrooms, and a range filter on
   any metric (price, lot size, floor area, …).
 * **One scale everywhere.** Colours use a fixed global scale per metric (logarithmic for money, in USD or per m²),
-  so the same colour means the same value in Paris, Toronto and Leeds. Switch to **This view** to stretch the colours
+  so the same colour means the same value in Paris, Toronto, New York and Leeds. Switch to **This view** to stretch the colours
   over what is on screen instead.
 * **Compare** up to three pinned places side by side, and **Rankings** of the most / least expensive areas in view.
 * **Zoom-adaptive detail**: countries and regions first, then hexagonal cells and neighbourhoods, down to individual
@@ -35,12 +35,21 @@ Every area is drawn from the most detailed *open* data available for it, and the
 | France | Median sale price of recorded sales (DVF), 2023–2025, by hexagonal cell; price per m², floor area, lot size, bedrooms | observed | Licence Ouverte 2.0 |
 | England & Wales | Median sale price of recorded sales (HM Land Registry Price Paid Data), 2022–2025, by hexagonal cell; types only (no bedrooms or floor area in the source) | observed | Open Government Licence v3.0, OS OpenData |
 | Canada | Median owner-estimated dwelling value from the **2021 Census** by province, metro, municipality, tract and dissemination area; also rent, income, ownership and population | survey | Statistics Canada Open Licence, Open Government Licence – Canada |
+| United States | Zillow Home Value Index (typical mid-tier home value, monthly) by state, county and ZIP code, split by single-family / condo and by bedrooms, with 1- and 5-year change and Zillow rents; census tracts use American Community Survey values rescaled to Zillow's level; also income, price-to-income, ownership, vacancy, year built, population | index | Zillow Research (see the note below), U.S. Census Bureau (public domain) |
 
 Things worth knowing before you rely on a number:
 
-* **Observed** means recorded sales. **Survey** means what owners said their home was worth on census day, which is
-  neither recent nor a sale price; the Canadian data is from 2021. **Estimated** (modelled) areas are drawn faded and
-  labelled as low confidence.
+* **Observed** means recorded sales. **Index** is a statistical estimate of a typical home's value (Zillow's index in the
+  US), not a set of sale prices. **Survey** means what owners said their home was worth on census day, which is neither
+  recent nor a sale price; the Canadian data is from 2021. **Estimated** (modelled) areas are drawn faded and labelled as
+  low confidence.
+* **Zillow's data terms.** Zillow publishes its research data under "© Zillow Group" without an explicit open licence on
+  the data page. The site credits Zillow wherever it uses the data. If you republish a copy of the tiles, check
+  [Zillow's terms of use](https://www.zillow.com/z/corp/terms/) first; the US dataset can be left out of a fork by
+  removing its entry from the workflow.
+* In the US, census tracts and ZIP codes without a Zillow value show Census (ACS 2020–2024) owner-estimated values
+  moved to Zillow's county level, and a home type or bedroom choice keeps the map on ZIP codes because tracts carry all
+  homes only.
 * Small cells are smoothed toward the surrounding area, and cells with too few sales are left blank instead of guessed.
 * **Price change** (`g1`) compares the last 12 months with the 12 before and needs hundreds of sales per cell, so it
   exists for coarse cells only.
@@ -78,7 +87,7 @@ Requirements: Node 24+, Python 3.11+, and [tippecanoe](https://github.com/felt/t
 cd pipeline
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-python -m housemap.datasets.uk_ppd --clean-raw      # also: fr_dvf, ca_census, gazetteer
+python -m housemap.datasets.uk_ppd --clean-raw      # also: fr_dvf, ca_census, us_homes, gazetteer
 python -m housemap.assemble                         # merges build/ into web/public/data
 
 # 2. run the app
@@ -107,3 +116,6 @@ names: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors 
 place names and postcodes also from [GeoNames](https://www.geonames.org) (CC BY 4.0). Contains HM Land Registry data ©
 Crown copyright and database right; contains OS data © Crown copyright and database right; contains Royal Mail data ©
 Royal Mail copyright and database right. Contains information licensed under the Open Government Licence v3.0.
+US home values and rents: [Zillow Research](https://www.zillow.com/research/data/) (Zillow Home Value Index and
+Observed Rent Index); US statistics and boundaries: U.S. Census Bureau (American Community Survey, TIGER). Canadian
+data adapted from Statistics Canada. The site is not endorsed by Zillow, the Census Bureau or Statistics Canada.

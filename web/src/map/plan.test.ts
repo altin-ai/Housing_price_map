@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ANY_FACET, type Facet } from '../lib/keys'
-import { areaCountry, dataset, fr, hexLayer, uk, world } from '../test/datasets'
+import { areaCountry, areaLayer, dataset, detail, fr, hexLayer, uk, world } from '../test/datasets'
 import type { Dataset } from '../data/manifest'
 import { buildPlan, MAX_ZOOM, type Plan, type RangeFilter } from './plan'
 
@@ -127,6 +127,38 @@ describe('home type and bedrooms', () => {
     const p = plan([noTypes], 'p', { type: 'A', beds: null })
     expect(p.bands).toEqual([])
     expect(p.notes).toEqual([{ kind: 'metric-missing', datasetId: 'plain' }])
+  })
+})
+
+describe('metrics a layer declares it does not split', () => {
+  // Shaped like the US layers: price carries the type split, rent only exists for all homes, tracts have no split.
+  const us = (): Dataset =>
+    dataset({
+      id: 'us-homes',
+      country: 'US',
+      kind: 'area',
+      quality: 'index',
+      files: [{ id: 'main', url: 'data/us-homes.pmtiles', minzoom: 8, maxzoom: 12 }],
+      metrics: ['p', 'rent'],
+      facets: { types: ['A', 'H'], beds: [1, 2, 3], cross: false },
+      layers: [
+        { ...areaLayer('zc', 8, 10, []), core: detail(['p', 'rent'], { facets: ['A', 'H', '1', '2', '3'], bedMetrics: ['p'], facetMetrics: ['p'] }) },
+        { ...areaLayer('tr', 11, 11, []), core: detail(['p', 'rent'], { facets: 'base', bedMetrics: [], facetMetrics: ['p'] }) },
+      ],
+    })
+
+  it('serves the all-homes value, flagged as approximate, on every layer', () => {
+    const p = plan([us()], 'rent', { type: 'A', beds: null })
+    expect(spans(p, 'us-homes')).toEqual([['zc:core', 8, 11], ['tr:core', 11, MAX_ZOOM]])
+    expect(p.bands.every((b) => b.valueKey === 'rent' && !b.exact)).toBe(true)
+    expect(p.notes).toEqual([{ kind: 'approx', datasetId: 'us-homes', metric: 'rent' }])
+  })
+
+  it('still lets a layer without the wanted split of a split metric yield to a coarser one that has it', () => {
+    const p = plan([us()], 'p', { type: 'A', beds: null })
+    expect(spans(p, 'us-homes')).toEqual([['zc:core', 8, MAX_ZOOM]])
+    expect(p.bands.every((b) => b.valueKey === 'p_A' && b.exact)).toBe(true)
+    expect(p.notes).toEqual([{ kind: 'coarse', datasetId: 'us-homes', layerId: 'zc' }])
   })
 })
 

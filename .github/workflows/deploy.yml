@@ -43,6 +43,10 @@ jobs:
             src: pipeline/housemap/datasets/ca_census.py
             run: python -m housemap.datasets.ca_census --clean-raw
             minutes: 90
+          - id: us-homes
+            src: pipeline/housemap/datasets/us_homes.py
+            run: python -m housemap.datasets.us_homes --clean-raw
+            minutes: 120
           - id: gazetteer
             src: pipeline/housemap/datasets/gazetteer.py
             run: python -m housemap.datasets.gazetteer --clean-raw

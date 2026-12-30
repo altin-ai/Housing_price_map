@@ -52,6 +52,7 @@ export function detailHasKey(ds: Dataset, d: Detail, metric: string, facet: stri
   if (!d.metrics.includes(metric)) return false
   if (facet === '') return true
   if (!FACETABLE.has(metric)) return false
+  if (d.facetMetrics && !d.facetMetrics.includes(metric)) return false
   const { type, beds } = splitFacet(facet)
   if (beds !== '' && d.bedMetrics && !d.bedMetrics.includes(metric)) return false
   const spec = d.facets

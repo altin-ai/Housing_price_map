@@ -135,7 +135,11 @@ One PMTiles file (more only if size demands it) with one **polygon layer per lev
 `facets` in a layer detail is `"all"` (every type x bedroom facet allowed by the dataset-level `facets`),
 `"types"` (type facets only), `"base"` (all-homes value only) or an explicit list of facet codes where `""` is the
 all-homes value, e.g. `["", "A", "H", "1", "2"]`. `bedMetrics` restricts the metrics published for facets that contain
-a bedroom part (default: every metric of the detail). `u`, `q` and `nm`/`id` are feature properties, not metrics.
+a bedroom part (default: every metric of the detail), and `facetMetrics` the metrics published for any facet at all
+(default: every metric the transaction statistics `p m n ar lot g1 g5 rent` allow). A metric left out of
+`facetMetrics` (e.g. `rent`, which exists for all homes only) is served by its all-homes value when a type or
+bedroom choice is active, and the app says that a broader group is used. `u`, `q` and `nm`/`id` are feature
+properties, not metrics.
 
 Each adapter writes `build/manifest/<id>.json` (one dataset entry) and `build/tiles/<id>*.pmtiles`;
 `python -m housemap.assemble` merges them into `web/public/data/`.

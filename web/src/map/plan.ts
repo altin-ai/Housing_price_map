@@ -131,6 +131,9 @@ interface BandKeys {
 function keysFor(ds: Dataset, detail: Detail, metric: string, filters: RangeFilter[], fcode: string): BandKeys | null {
   const facetOf = (m: string) => (FACETABLE.has(m) ? fcode : '')
   const chain = metricFacets(metric, fcode)
+  // A layer that says it does not split this metric at all (e.g. rent) can only offer its all-homes value: serve it,
+  // flagged as approximate. A layer that merely lacks the wanted split must still yield to one that has it.
+  if (!chain.includes('') && detail.facetMetrics && !detail.facetMetrics.includes(metric)) chain.push('')
   const shown = chain.find((c) => detailHasKey(ds, detail, metric, c))
   if (shown === undefined) return null
 
