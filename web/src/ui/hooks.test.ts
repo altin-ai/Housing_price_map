@@ -25,4 +25,10 @@ describe('datasetsInView', () => {
     const tokyo: [number, number, number, number] = [139.5, 35.5, 140, 35.9]
     expect(ids(datasetsInView(all(), tokyo))).toEqual(['world'])
   })
+
+  it('also lists the estimates next to national datasets while they are painted in the view', () => {
+    const europe: [number, number, number, number] = [-20, 30, 40, 60]
+    expect(ids(datasetsInView(all(), europe, true))).toEqual(['world', 'fr-dvf', 'uk-ppd'])
+    expect(ids(datasetsInView(all(), europe, false))).toEqual(['fr-dvf', 'uk-ppd'])
+  })
 })

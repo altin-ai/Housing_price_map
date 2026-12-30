@@ -6,7 +6,7 @@ import { supportedFacets } from '../lib/keys'
 import { areaUnitOfCountry, currencyOfCountry, detectCurrency, detectRegion, localeFor } from '../lib/locale'
 import { getMetric } from '../lib/metrics'
 import { formatValue, unitLabel, type AreaUnit, type UnitCtx } from '../lib/units'
-import { isFallbackDataset } from '../map/plan'
+import { FALLBACK_DATASET_ID, isFallbackDataset } from '../map/plan'
 import { loadedGazetteer, whenGazetteer } from '../search/createSearch'
 import type { Gazetteer } from '../search/gazetteer'
 import { effectiveSettings, useStore } from '../state/store'
@@ -51,18 +51,31 @@ export function useDisplay(): Display {
   }, [settings, linkSettings, rates, viewCountry, lang, t])
 }
 
-/** Datasets whose data overlaps the current map view (national ones first, the fallback only when nothing else does). */
-export function datasetsInView(datasets: Dataset[], bounds: [number, number, number, number] | null): Dataset[] {
+/**
+ * Datasets whose data overlaps the current map view. The world estimates are listed on their own where nothing
+ * national overlaps, and next to the national datasets only while they are painted somewhere in the view
+ * (`estimatesShown`): they are everywhere when zoomed out, and fill whatever lies outside a national dataset.
+ */
+export function datasetsInView(
+  datasets: Dataset[],
+  bounds: [number, number, number, number] | null,
+  estimatesShown = false,
+): Dataset[] {
   if (!bounds) return datasets
   const hit = datasets.filter((d) => boundsIntersect(d, bounds))
   const national = hit.filter((d) => !isFallbackDataset(d))
-  return national.length ? national : hit
+  return national.length && !estimatesShown ? national : hit
 }
 
 export function useViewDatasets(): Dataset[] {
   const manifest = useStore((s) => s.manifest)
   const view = useStore((s) => s.view)
-  return useMemo(() => (manifest ? datasetsInView(manifest.datasets, view?.bounds ?? null) : []), [manifest, view])
+  // Set by the scan that follows every move, so it reflects what the map actually painted.
+  const estimatesShown = useStore((s) => s.top.some((i) => i.datasetId === FALLBACK_DATASET_ID))
+  return useMemo(
+    () => (manifest ? datasetsInView(manifest.datasets, view?.bounds ?? null, estimatesShown) : []),
+    [manifest, view, estimatesShown],
+  )
 }
 
 /** Housing types and bedroom counts that at least one dataset in view can filter on. */

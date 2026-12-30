@@ -86,8 +86,9 @@ export interface Plan {
   signature: string
 }
 
-/** The national fallback dataset; it yields to more detailed datasets of the same country. */
-export const isFallbackDataset = (ds: Dataset): boolean => ds.id === 'world'
+/** Id of the national fallback dataset; it yields to more detailed datasets of the same country. */
+export const FALLBACK_DATASET_ID = 'world'
+export const isFallbackDataset = (ds: Dataset): boolean => ds.id === FALLBACK_DATASET_ID
 
 interface RawBand {
   layer: LayerDef
