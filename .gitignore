@@ -1,9 +1,9 @@
-# data and build output
-data/
-build/
-web/public/data/
-web/dist/
-tmp/
+# data and build output (anchored: web/src/data holds source code)
+/data/
+/build/
+/web/public/data/
+/web/dist/
+/tmp/
 
 # python
 pipeline/.venv/
