@@ -26,7 +26,7 @@ from pathlib import Path
 import duckdb
 import pyarrow.parquet as pq
 import pytest
-
+import requests
 from housemap.common.hexagg import build_hex_geojsonl
 from housemap.common.manifest import validate_entry
 from housemap.datasets import uk_ppd
@@ -131,6 +131,37 @@ def test_downloads_go_through_the_shared_downloader_and_try_the_next_mirror(scra
     assert pp == raw / "pp-2024.csv" and len(asked) == 2 and asked[0][0] != asked[1][0]
     cpo = uk_ppd.download_codepoint(raw, log=lambda *_: None)
     assert zipfile.is_zipfile(cpo) and asked[-1][0] == uk_ppd.CODEPOINT_URL
+
+
+def test_the_first_mirror_that_answers_decides_whether_a_year_is_out():
+    asked = []
+
+    def published(url):
+        asked.append(url)
+        if len(asked) == 1:
+            raise requests.ConnectionError("blocked by the proxy")
+        return False
+
+    assert uk_ppd.ppd_published(2027, published=published, log=quiet) is False
+    assert len(asked) == 2 and asked[0] != asked[1] and all(u.endswith("pp-2027.csv") for u in asked)
+
+    asked.clear()
+    assert uk_ppd.ppd_published(2026, published=lambda url: asked.append(url) or True, log=quiet) is True
+    assert len(asked) == 1, "a mirror that answered is not second-guessed by the others"
+
+    def blocked(url):
+        raise requests.ConnectionError("blocked")
+
+    with pytest.raises(RuntimeError, match="cannot tell whether Price Paid Data for 2026 is out"):
+        uk_ppd.ppd_published(2026, published=blocked, log=quiet)
+
+
+def test_the_default_window_is_the_newest_four_published_years():
+    out = {"pp-2026.csv", "pp-2025.csv"}
+    published = lambda url: url.rsplit("/", 1)[1] in out  # noqa: E731
+    assert uk_ppd.default_years(published=published, today=date(2026, 12, 30), log=quiet) == [2023, 2024, 2025, 2026]
+    assert uk_ppd.default_years(published=published, today=date(2027, 1, 5), log=quiet) == [2023, 2024, 2025, 2026]
+    assert uk_ppd.default_years(published=lambda url: True, today=date(2027, 2, 1), log=quiet) == [2024, 2025, 2026, 2027]
 
 
 def test_check_funnel():

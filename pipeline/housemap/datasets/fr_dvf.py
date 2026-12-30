@@ -7,18 +7,24 @@ from __future__ import annotations
 
 import argparse
 import shutil
+from datetime import date
 
 import duckdb
 
 from ..common.config import DATA_RAW, DATA_STAGE, ensure_dirs
-from ..common.download import download
+from ..common.download import download, is_published, rolling_years
 from ..common.fx import fetch_fx, rate
 from ..common.hexdataset import build_hex_dataset
 from ..common.manifest import hex_entry, write_dataset_manifest
 
 DATASET_ID = "fr-dvf"
-YEARS = (2023, 2024, 2025)
+WINDOW = 3  # sale years in a build: the newest published one and the two before it
 URL = "https://files.data.gouv.fr/geo-dvf/latest/csv/{year}/full.csv.gz"
+
+
+def default_years(*, published=is_published, today: date | None = None) -> list[int]:
+    """The newest `WINDOW` years Etalab has published, so the monthly rebuild picks up a new year when it appears."""
+    return rolling_years(lambda year: published(URL.format(year=year)), WINDOW, today=today)
 
 
 def standardise(files: list[str], eur_per_usd: float, out_parquet: str, log=print) -> int:
@@ -78,17 +84,19 @@ def standardise(files: list[str], eur_per_usd: float, out_parquet: str, log=prin
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--years", type=int, nargs="+", default=list(YEARS))
+    ap.add_argument("--years", type=int, nargs="+", help=f"sale years to build (default: the newest {WINDOW} published)")
     ap.add_argument("--clean-raw", action="store_true", help="delete downloaded CSVs afterwards")
     ap.add_argument("--skip-tiles", action="store_true")
     args = ap.parse_args()
     ensure_dirs()
+    years = args.years or default_years()
+    print(f"sale years {years[0]}..{years[-1]}")
     fx = fetch_fx()
     eur = rate(fx, "EUR")
     stage = DATA_STAGE / DATASET_ID
     stage.mkdir(parents=True, exist_ok=True)
     raw_dir = DATA_RAW / DATASET_ID
-    files = [str(download(URL.format(year=y), raw_dir / f"{y}.csv.gz")) for y in args.years]
+    files = [str(download(URL.format(year=y), raw_dir / f"{y}.csv.gz")) for y in years]
     parquet = str(stage / "tx.parquet")
     n = standardise(files, eur, parquet)
     print(f"standardised {n:,} sales -> {parquet}")

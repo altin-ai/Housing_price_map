@@ -33,8 +33,8 @@ Every area is drawn from the most detailed *open* data available for it, and the
 
 | Area | What the numbers are | Kind | Licence |
 |---|---|---|---|
-| France | Median sale price of recorded sales (DVF), 2023–2025, by hexagonal cell; price per m², floor area, lot size, bedrooms | observed | Licence Ouverte 2.0 |
-| England & Wales | Median sale price of recorded sales (HM Land Registry Price Paid Data), 2022–2025, by hexagonal cell; types only (no bedrooms or floor area in the source) | observed | Open Government Licence v3.0, OS OpenData |
+| France | Median sale price of recorded sales (DVF), the latest three published years (2023–2025 now), by hexagonal cell; price per m², floor area, lot size, bedrooms | observed | Licence Ouverte 2.0 |
+| England & Wales | Median sale price of recorded sales (HM Land Registry Price Paid Data), the latest four years including the current one (2023–2026 now), by hexagonal cell; types only (no bedrooms or floor area in the source) | observed | Open Government Licence v3.0, OS OpenData |
 | Canada | Median owner-estimated dwelling value from the **2021 Census** by province, metro, municipality, tract and dissemination area; also rent, income, ownership and population | survey | Statistics Canada Open Licence, Open Government Licence – Canada |
 | United States | Zillow Home Value Index (typical mid-tier home value, monthly) by state, county and ZIP code, split by single-family / condo and by bedrooms, with 1- and 5-year change and Zillow rents; census tracts use American Community Survey values rescaled to Zillow's level; also income, price-to-income, ownership, vacancy, year built, population | index | Zillow Research (see the note below), U.S. Census Bureau (public domain) |
 | Every other country | A **model, not data**: typical home price and household income estimated from national income per person (World Bank, IMF) and household size (UN), plus population density and a homicide-based safety index. One value per country, drawn faded and labelled "Estimated"; the detailed data above replaces it from zoom 6. Scotland and Northern Ireland are estimated too | modeled | World Bank Open Data (CC BY 4.0), UN DESA (CC BY 3.0 IGO), IMF, Natural Earth |
@@ -80,7 +80,8 @@ open data ──► pipeline/ (Python, DuckDB, H3, tippecanoe) ──► PMTiles
   each zoom for the chosen metric and filters, and fetches tiles straight from static files using HTTP range requests.
   There is no server and no database. The basemap is [OpenFreeMap](https://openfreemap.org).
 * **Hosting** is GitHub Pages, free, from a GitHub Actions workflow that builds the data, assembles the site and
-  publishes it. The data is rebuilt monthly.
+  publishes it. The data is rebuilt monthly, and the French and English sale windows move on by themselves when a new
+  year's file appears.
 
 ## Run it locally
 

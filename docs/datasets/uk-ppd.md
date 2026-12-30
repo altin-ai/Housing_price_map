@@ -4,7 +4,7 @@
 |---|---|
 | id / kind / quality | `uk-ppd` / `hex` (same pipeline as `fr-dvf`) / `observed` (actual registered sale prices) |
 | coverage | England and Wales. Scotland and Northern Ireland are **not** in Price Paid Data (and not in Code-Point Open GB) |
-| period | sales 2022-01 .. 2025-12 (`--years`, default 2022-2025); nominal prices, one value per cell for the whole period |
+| period | the newest four years of sales that Land Registry has published, the current year included (`--years` overrides; 2023-01 .. 2026-11 at the time of writing); nominal prices, one value per cell for the whole period |
 | metrics | `p` median sale price (USD), `n` sales, `g1` 12-month price change (%) - no `m`, `ar`, `lot` |
 | facets | types only: `A` flat/maisonette, `D` detached, `S` semi-detached, `T` terraced, `H` = D+S+T (derived). No bedrooms, no cross facets |
 | output | `build/tiles/uk-ppd.pmtiles` (z4-13) + `uk-ppd-fine.pmtiles` (z14): 22.7 + 14.7 = **37.4 MB** (budget 160 MB) |
@@ -81,7 +81,7 @@ Local and CI use the identical command (everything is cached in `data/raw/uk-ppd
 cd pipeline
 python -m housemap.datasets.uk_ppd            # download -> cleaning -> hex pyramid -> PMTiles + manifest
 python -m housemap.datasets.uk_ppd --clean-raw   # same, then delete the raw downloads (CI without a cache)
-python -m housemap.datasets.uk_ppd --years 2023 2024 2025 2026   # other sale years (pp-2026.csv exists, Jan-Nov 2026)
+python -m housemap.datasets.uk_ppd --years 2022 2023 2024 2025   # fixed sale years instead of the newest four published
 python -m housemap.datasets.uk_ppd --skip-tiles  # stop after tx.parquet
 python -m housemap.datasets.uk_ppd --ppd-csv a.csv b.csv --codepoint-zip codepo_gb.zip --gbp-per-usd 0.78   # offline
 ```
@@ -124,8 +124,11 @@ Measured on the real 2022-2025 data (Apple M3 Pro, 12 cores, 36 GB, `/usr/bin/ti
   with >= 8 sales in both windows (the pipeline-wide `GROWTH_MIN_N`). With UK cell sizes this is noisy: across h7 cells
   the 10-90% range of `g1` is -13% .. +19% with >= 8 sales per window, but -7% .. +13% with >= 40 (national median
   +2.4%), and it is worse for the type facets. Show it only where `n` is large, or with a caveat.
-* HM Land Registry registers sales with a lag; the latest ~2 months of the newest year are incomplete. The default years
-  are complete calendar years; if the current year is added the last months are thin.
+* HM Land Registry registers sales with a lag; the latest ~2 months of the newest year are incomplete. The default window
+  ends with the newest published file, normally the current year's, so those months are thin (fewer sales, not
+  different ones); medians do not mind, and `g1` is measured back from the newest sale in the data. Which years are
+  built is decided at run time by probing `pp-<year>.csv` (`default_years`), so the monthly rebuild moves the window on
+  when a new year's file appears.
 * Postcodes are those at the time of sale; the 0.02% of standard sales (718) with no postcode, or one that is not in
   Code-Point Open any more, are dropped.
 

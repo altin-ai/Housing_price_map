@@ -1,6 +1,7 @@
 """The shared downloader: transient failures (Cloudflare 522, 5xx, dropped connections) are retried, real ones are not."""
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -106,3 +107,74 @@ def test_an_existing_file_is_not_downloaded_again(tmp_path: Path, server):
     (tmp_path / "f.csv").write_bytes(b"cached")
     assert dl.download("https://example.org/f.csv", tmp_path / "f.csv", log=lambda *_: None).read_bytes() == b"cached"
     assert made == []
+
+
+@pytest.fixture
+def head(monkeypatch):
+    """Serve the given replies one per HEAD request; returns (replies, urls asked, seconds slept)."""
+    replies: list = []
+    made: list[str] = []
+    slept: list[float] = []
+
+    def fake_head(url, **kwargs):
+        made.append(url)
+        reply = replies.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(dl.requests, "head", fake_head)
+    monkeypatch.setattr(dl.time, "sleep", slept.append)
+    return replies, made, slept
+
+
+@pytest.mark.parametrize(("status", "published"), [(200, True), (404, False), (403, False)])
+def test_a_file_is_published_when_it_answers_200_and_absent_on_404_or_s3s_403(head, status, published):
+    replies, made, slept = head
+    replies.append(Reply(status))
+    assert dl.is_published("https://example.org/pp-2026.csv", log=lambda *_: None) is published
+    assert len(made) == 1 and slept == []
+
+
+def test_a_flaky_network_is_retried_and_never_read_as_not_published(head):
+    replies, made, slept = head
+    replies += [requests.ConnectTimeout("proxy"), Reply(503), Reply(200)]
+    assert dl.is_published("https://example.org/a.csv", log=lambda *_: None, backoff=2) is True
+    assert len(made) == 3 and slept == [2, 6]
+
+    replies += [Reply(522)] * 3
+    with pytest.raises(requests.HTTPError):
+        dl.is_published("https://example.org/b.csv", log=lambda *_: None, backoff=1)
+    assert replies == []
+
+
+def test_a_refused_request_is_raised_at_once(head):
+    replies, made, slept = head
+    replies.append(Reply(401))
+    with pytest.raises(requests.HTTPError):
+        dl.is_published("https://example.org/c.csv", log=lambda *_: None)
+    assert len(made) == 1 and slept == []
+
+
+@pytest.mark.parametrize(
+    ("out", "today", "expected"),
+    [
+        ({2027, 2026}, date(2027, 2, 1), [2024, 2025, 2026, 2027]),  # this year's file is out: the window ends with it
+        ({2026, 2025}, date(2027, 1, 3), [2023, 2024, 2025, 2026]),  # not yet: it ends with last year's
+        ({2025}, date(2027, 1, 3), [2022, 2023, 2024, 2025]),  # even two years back is accepted
+    ],
+)
+def test_the_window_ends_with_the_newest_published_year(out, today, expected):
+    asked = []
+
+    def published(year):
+        asked.append(year)
+        return year in out
+
+    assert dl.rolling_years(published, 4, today=today) == expected
+    assert asked == sorted(asked, reverse=True), "newest first, and it stops at the first year that is out"
+
+
+def test_a_window_with_nothing_published_is_an_error():
+    with pytest.raises(RuntimeError, match="2024..2026"):
+        dl.rolling_years(lambda year: False, 3, today=date(2026, 6, 1))

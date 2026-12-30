@@ -31,10 +31,11 @@ import duckdb
 import pyarrow as pa
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
+import requests
 from pyproj.transformer import TransformerGroup
 
 from ..common.config import DATA_RAW, DATA_STAGE, ensure_dirs
-from ..common.download import download
+from ..common.download import download, is_published, rolling_years
 from ..common.fx import fetch_fx, rate
 from ..common.hexagg import Detail, HexLayer
 from ..common.hexdataset import build_hex_dataset
@@ -42,7 +43,7 @@ from ..common.manifest import hex_entry, validate_entry, write_dataset_manifest
 
 DATASET_ID = "uk-ppd"
 NAME = "England & Wales - property sales (Price Paid Data)"
-YEARS = (2022, 2023, 2024, 2025)
+WINDOW = 4  # sale years in a build: the newest published file and the three before it
 
 # Tried in order. The path-style HTTPS endpoint of the official bucket also works behind proxies that block the
 # virtual-hosted / website endpoints that GOV.UK links to.
@@ -116,6 +117,26 @@ def check_ppd_csv(path: Path) -> None:
     if not PPD_ROW.match(first) or len(next(csv.reader([first]))) != len(PPD_COLUMNS):
         path.unlink(missing_ok=True)
         raise RuntimeError(f"{path.name} is not a Price Paid Data CSV (16 quoted columns, no header)")
+
+
+def ppd_published(year: int, *, published=is_published, log=print) -> bool:
+    """Whether the Land Registry has pp-<year>.csv out. The mirrors serve one bucket, so the first that answers decides;
+    one the network blocks or that is down is skipped."""
+    errors = []
+    for template in PPD_URLS:
+        url = template.format(year=year)
+        try:
+            return published(url)
+        except requests.RequestException as e:  # blocked or down: ask the next mirror
+            errors.append(f"{url}: {e}")
+            log(f"  {url} not reachable: {e}")
+    raise RuntimeError(f"cannot tell whether Price Paid Data for {year} is out:\n  " + "\n  ".join(errors))
+
+
+def default_years(*, published=is_published, today: date | None = None, log=print) -> list[int]:
+    """The newest `WINDOW` years of Price Paid Data: the current year's file (updated every month, so its last two or so
+    months are thin) as soon as the Land Registry has published it, so the monthly rebuild moves the window on by itself."""
+    return rolling_years(lambda year: ppd_published(year, published=published, log=log), WINDOW, today=today)
 
 
 def download_ppd(year: int, raw_dir: Path, *, force: bool = False, log=print) -> Path:
@@ -333,7 +354,7 @@ def manifest_entry(stats: dict, files_meta: list[dict], *, layers: tuple[HexLaye
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--years", type=int, nargs="+", help=f"sale years to build (default {' '.join(map(str, YEARS))})")
+    ap.add_argument("--years", type=int, nargs="+", help=f"sale years to build (default: the newest {WINDOW} published)")
     ap.add_argument("--clean-raw", action="store_true", help="delete the downloaded CSVs / zip afterwards")
     ap.add_argument("--skip-tiles", action="store_true", help="stop after the standardised parquet")
     ap.add_argument("--refresh", action="store_true", help="download again even when the raw files are cached")
@@ -343,7 +364,9 @@ def main() -> None:
     ap.add_argument("--gbp-per-usd", type=float, help="override the FX snapshot (offline runs)")
     args = ap.parse_args()
     ensure_dirs()
-    years = args.years or (None if args.ppd_csv else list(YEARS))
+    years = args.years or (None if args.ppd_csv else default_years())
+    if years:
+        print(f"sale years {min(years)}..{max(years)}")
     gbp = args.gbp_per_usd or rate(fetch_fx(), "GBP")
     stage = DATA_STAGE / DATASET_ID
     stage.mkdir(parents=True, exist_ok=True)

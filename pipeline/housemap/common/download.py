@@ -1,7 +1,9 @@
-"""Small streaming downloader (no partial files left behind)."""
+"""Small streaming downloader (no partial files left behind), and a probe for which yearly files a source has out."""
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import requests
@@ -11,6 +13,8 @@ from .config import USER_AGENT
 
 # answers that mean "try again later" (429, 5xx and Cloudflare's 52x) rather than "this file is not there"
 TRANSIENT_STATUS = {408, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
+# "this file is not there": 404, or 403 from an S3 bucket that does not let anonymous callers list its keys
+ABSENT_STATUS = {403, 404, 410}
 TRANSIENT_ERRORS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError,
                     ConnectionError, TimeoutError)
 
@@ -19,6 +23,39 @@ def is_transient(error: BaseException) -> bool:
     if isinstance(error, requests.HTTPError):
         return error.response is not None and error.response.status_code in TRANSIENT_STATUS
     return isinstance(error, TRANSIENT_ERRORS)
+
+
+def is_published(url: str, *, timeout: int = 60, tries: int = 3, backoff: float = 5.0, log=print) -> bool:
+    """True when `url` answers a HEAD request (redirects followed) with 200, False when the file is not there.
+
+    Timeouts and "try again later" answers are retried like `download` does and then raised, so a flaky network is never
+    mistaken for "not published yet" (which would quietly drop the newest year from a build)."""
+    for attempt in range(1, tries + 1):
+        try:
+            r = requests.head(url, allow_redirects=True, timeout=timeout, headers={"User-Agent": USER_AGENT})
+            if r.status_code in ABSENT_STATUS:
+                return False
+            r.raise_for_status()
+            return r.status_code == 200
+        except requests.RequestException as e:
+            if attempt == tries or not is_transient(e):
+                raise
+            wait = backoff * 3 ** (attempt - 1)
+            log(f"  {url}: {type(e).__name__}: {str(e)[:120]} - retry {attempt}/{tries - 1} in {wait:.0f}s")
+            time.sleep(wait)
+    return False  # unreachable: the last attempt returns or raises
+
+
+def rolling_years(published: Callable[[int], bool], count: int, *, today: date | None = None, lookback: int = 2) -> list[int]:
+    """The `count` newest years of a yearly source, oldest first, ending with the newest year that `published` accepts.
+
+    A year's file shows up some weeks or months into the year (the Land Registry's in January, France's DVF in spring), so
+    the window ends with this year when its file is out and with last year (or the one before) when it is not."""
+    this_year = (today or date.today()).year
+    for newest in range(this_year, this_year - lookback - 1, -1):
+        if published(newest):
+            return list(range(newest - count + 1, newest + 1))
+    raise RuntimeError(f"none of the years {this_year - lookback}..{this_year} is published (or the host refuses the request)")
 
 
 def download(url: str, dest: Path, *, force: bool = False, timeout: int = 60, log=print, headers: dict | None = None,
