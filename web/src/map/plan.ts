@@ -278,7 +278,14 @@ export function buildPlan(input: PlanInput): Plan {
     .map((x) => x.band)
 
   const signature = JSON.stringify(all.map((b) => [b.id, b.sourceId, b.minzoom, b.maxzoom, b.kind, b.exclude]))
-  return { bands: all, sources: [...sources.values()], notes, signature }
+  // Where the fallback paints the measure, a detailed dataset without it does not leave the map blank.
+  const estimated = perDataset.some((p) => isFallbackDataset(p.ds))
+  return {
+    bands: all,
+    sources: [...sources.values()],
+    notes: estimated ? notes.filter((n) => n.kind !== 'metric-missing') : notes,
+    signature,
+  }
 }
 
 /**

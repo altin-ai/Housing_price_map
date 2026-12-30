@@ -249,7 +249,15 @@ describe('national estimates under detailed datasets', () => {
   it('keeps one whole estimate band while no detailed dataset has the metric', () => {
     const p = plan([world(), uk()], 'inc')
     expect(p.bands.map((b) => [b.id, b.minzoom, b.maxzoom, b.exclude])).toEqual([['heat:world:co:core', 0, MAX_ZOOM, []]])
-    expect(p.notes).toEqual([{ kind: 'metric-missing', datasetId: 'uk-ppd' }])
+  })
+
+  it('does not call a country blank when the estimates paint it, but does when nothing does', () => {
+    expect(plan([world(), uk()], 'inc').notes).toEqual([])
+    expect(plan([world(), uk()], 'n').notes).toEqual([{ kind: 'metric-missing', datasetId: 'world' }])
+    expect(plan([world(), uk()], 'rent').notes).toEqual([
+      { kind: 'metric-missing', datasetId: 'world' },
+      { kind: 'metric-missing', datasetId: 'uk-ppd' },
+    ])
   })
 
   it('reads polygon layers by their id property and the source bounds of their dataset', () => {
