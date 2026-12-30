@@ -4,7 +4,7 @@ import { GROUP_ORDER, METRICS } from '../lib/metrics'
 import { DIRECTIONS } from '../lib/offset'
 import { searchStrings } from '../search/strings'
 import { en } from './en'
-import { LANGUAGES, translate, type Key } from './index'
+import { LANGUAGES, datasetName, translate, type Key, type TFn } from './index'
 
 const absent = (keys: string[]): string[] => keys.filter((k) => !(k in en))
 
@@ -52,6 +52,25 @@ describe('translate', () => {
 
   it('also fills in placeholders of a translation', () => {
     expect(translate({ 'search.resultsMany': '{n} propositions' }, 'search.resultsMany', { n: 2 })).toBe('2 propositions')
+  })
+})
+
+describe('datasetName', () => {
+  const dataset = { id: 'fr-dvf', name: 'France - sales as the manifest words them' }
+  const french: TFn = (key, params) => translate({ 'dataset.fr-dvf': 'France - ventes immobilières (DVF)' }, key, params)
+  const english: TFn = (key, params) => translate({}, key, params)
+
+  it('shows the translation when the language has one', () => {
+    expect(datasetName(french, dataset)).toBe('France - ventes immobilières (DVF)')
+  })
+
+  it('shows the name the manifest gives in English, or in a language without a translation', () => {
+    expect(datasetName(english, dataset)).toBe(dataset.name)
+    expect(datasetName(english, { id: 'uk-ppd', name: 'Renamed in the pipeline' })).toBe('Renamed in the pipeline')
+  })
+
+  it('shows the manifest name for a dataset no dictionary knows', () => {
+    expect(datasetName(french, { id: 'xx-new', name: 'Newland - sales' })).toBe('Newland - sales')
   })
 })
 

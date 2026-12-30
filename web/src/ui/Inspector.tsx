@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { queryPoint, type PointResult } from '../data/pointQuery'
-import { useI18n, useT } from '../i18n'
+import { datasetName, useI18n, useT } from '../i18n'
 import { METRICS, getMetric } from '../lib/metrics'
 import { reverseGeocode } from '../lib/reverse'
 import { scalePosition, colorAt } from '../map/colors'
@@ -138,7 +138,7 @@ export function Inspector() {
         <p className="hm-source">
           {sources.map((d) => (
             <span key={d.id}>
-              {d.name} · {d.period} · {t(qualityKey(d.quality, null))}
+              {datasetName(t, d)} · {d.period} · {t(qualityKey(d.quality, null))}
             </span>
           ))}
         </p>

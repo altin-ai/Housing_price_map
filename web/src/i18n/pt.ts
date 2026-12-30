@@ -31,6 +31,11 @@ const pt: Partial<Record<Key, string>> = {
   'metric.heading': 'Mostrar no mapa',
   'metric.unavailable': 'Sem dados para esta opção na área visível',
   'metric.coverage': 'Dados na área visível: {places}',
+  'dataset.ca-census': 'Canadá - Censo de 2021 (valores estimados pelos proprietários)',
+  'dataset.fr-dvf': 'França - vendas de imóveis (DVF)',
+  'dataset.uk-ppd': 'Inglaterra e País de Gales - vendas de imóveis (Price Paid Data)',
+  'dataset.us-homes': 'Estados Unidos - valores de imóveis da Zillow (ZHVI) e Censo',
+  'dataset.world': 'Mundo - preços de imóveis modelados (estimativas)',
 
   'group.price': 'Preço',
   'group.home': 'Imóveis',

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useT, type Key } from '../i18n'
+import { datasetName, useT, type Key } from '../i18n'
 import type { PlanNote } from '../map/plan'
 import { useStore } from '../state/store'
 import { useViewDatasets } from './hooks'
@@ -17,7 +17,10 @@ export function Notices() {
   const lines = useMemo(() => {
     if (!plan || !manifest) return []
     const visible = new Set(inView.map((d) => d.id))
-    const name = (id: string): string => manifest.datasets.find((d) => d.id === id)?.name ?? id
+    const name = (id: string): string => {
+      const d = manifest.datasets.find((x) => x.id === id)
+      return d ? datasetName(t, d) : id
+    }
     const metric = (m: string): string => t(`metric.${m}` as Key)
     const out: string[] = []
     const seen = new Set<string>()

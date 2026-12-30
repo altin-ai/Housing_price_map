@@ -30,6 +30,12 @@ export const en = {
   'metric.heading': 'Show on the map',
   'metric.unavailable': 'No data for this where you are looking',
   'metric.coverage': 'Data in view: {places}',
+  // Dataset names by dataset id. English shows the name the manifest gives, so these only mark which datasets can be translated.
+  'dataset.ca-census': 'Canada - 2021 Census (owner-estimated values)',
+  'dataset.fr-dvf': 'France - property sales (DVF)',
+  'dataset.uk-ppd': 'England & Wales - property sales (Price Paid Data)',
+  'dataset.us-homes': 'United States - Zillow home values (ZHVI) and Census',
+  'dataset.world': 'World - modelled home prices (estimates)',
 
   'group.price': 'Price',
   'group.home': 'Homes',

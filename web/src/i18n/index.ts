@@ -68,3 +68,14 @@ export function useT(): TFn {
 
 /** Non-hook access for code outside React. */
 export const t: TFn = (key, params) => translate(useI18n.getState().dict, key, params)
+
+/**
+ * A dataset's name in the UI language. A language without a translation for it (English included) shows the name the
+ * manifest gives, so a renamed dataset is never masked by a stale string here.
+ */
+export function datasetName(tr: TFn, d: { id: string; name: string }): string {
+  const key = `dataset.${d.id}`
+  if (!(key in en)) return d.name
+  const text = tr(key as Key)
+  return text === (en as Record<string, string>)[key] ? d.name : text
+}

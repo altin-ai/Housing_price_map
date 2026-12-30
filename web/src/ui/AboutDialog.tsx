@@ -1,5 +1,5 @@
 import { analyticsConfigured } from '../lib/analytics'
-import { useT } from '../i18n'
+import { datasetName, useT } from '../i18n'
 import { useStore } from '../state/store'
 import { Modal } from './Modal'
 import { qualityKey } from './quality'
@@ -48,7 +48,7 @@ export function AboutDialog() {
             <tbody>
               {(manifest?.datasets ?? []).map((d) => (
                 <tr key={d.id}>
-                  <th scope="row">{d.name}</th>
+                  <th scope="row">{datasetName(t, d)}</th>
                   <td>
                     {d.measure} · {d.period}
                     <br />

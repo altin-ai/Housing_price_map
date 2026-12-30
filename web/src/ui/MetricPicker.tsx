@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useT } from '../i18n'
+import { datasetName, useT } from '../i18n'
 import { GROUP_ORDER, METRICS } from '../lib/metrics'
 import { useStore } from '../state/store'
 import { useAvailableMetrics, useViewDatasets } from './hooks'
@@ -11,7 +11,10 @@ export function MetricPicker() {
   const available = useAvailableMetrics()
   const inView = useViewDatasets()
 
-  const places = useMemo(() => inView.filter((d) => d.metrics.includes(metric)).map((d) => d.name), [inView, metric])
+  const places = useMemo(
+    () => inView.filter((d) => d.metrics.includes(metric)).map((d) => datasetName(t, d)),
+    [inView, metric, t],
+  )
 
   return (
     <section className="hm-section" aria-labelledby="hm-metric-h">
