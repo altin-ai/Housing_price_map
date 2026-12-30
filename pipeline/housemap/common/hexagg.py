@@ -18,6 +18,7 @@ from typing import Iterable
 import duckdb
 import h3
 
+from .bounds import coverage
 from .config import DATA_STAGE
 from .tiles import tippecanoe_member
 
@@ -64,14 +65,18 @@ class HexLayer:
 HEX_LAYERS: tuple[HexLayer, ...] = (
     HexLayer(4, 4, 5),
     HexLayer(5, 6, 7),
-    HexLayer(6, 8, 9),
-    HexLayer(7, 10, 11, core=Detail(min_n_facet=2), ext=Detail(facets="types", metrics=("p", "n", "m"), min_n_facet=2)),
+    # g1 (price change) is only trustworthy where cells hold hundreds of sales, so it stops at h6 and h6 carries it up to z13
+    HexLayer(6, 8, 9, 4, ext=Detail(facets="types", metrics=("p", "n", "m", "g1"))),
+    HexLayer(7, 10, 11, core=Detail(metrics=("p", "n", "m", "ar", "lot"), min_n_facet=2),
+             ext=Detail(facets="types", metrics=("p", "n", "m"), min_n_facet=2)),
     HexLayer(8, 12, 13, 0, core=Detail(facets="types", metrics=("p", "n", "m"), min_n_facet=2)),
     HexLayer(9, 14, 14, 0, file="fine", core=Detail(facets="types", metrics=("p", "n"), min_n=2, min_n_facet=3)),
 )
 
 SMOOTH_K = 3.0  # pseudo-observations pulling small cells toward their parent
-GROWTH_MIN_N = 8  # min observations in each 12-month window to publish a price change
+# Min observations in EACH 12-month window to publish a price change. A median ratio from fewer sales is mostly noise:
+# on UK data the spread between neighbouring cells is +-15 points at 8 sales, +-6 at 100 and +-4 at 300.
+GROWTH_MIN_N = 200
 GROWTH_FACETS = ("", "A", "H", "D", "S", "T")  # facets that get a g1 value
 
 
@@ -217,11 +222,10 @@ def build_hex_geojsonl(
         con.execute(f"DROP TABLE agg{r}")
         prev = r
 
-    lo_lon, hi_lon, lo_lat, hi_lat = con.execute(
-        "SELECT quantile_cont(h3_cell_to_lng(c9), 0.01), quantile_cont(h3_cell_to_lng(c9), 0.99), "
-        "quantile_cont(h3_cell_to_lat(c9), 0.01), quantile_cont(h3_cell_to_lat(c9), 0.99) FROM tx"
-    ).fetchone()
-    stats["bounds"] = [round(lo_lon, 2), round(lo_lat, 2), round(hi_lon, 2), round(hi_lat, 2)]
+    centres = con.execute(
+        "SELECT DISTINCT h3_cell_to_lng(c4), h3_cell_to_lat(c4) FROM (SELECT h3_cell_to_parent(c9, 4) AS c4 FROM tx)"
+    ).fetchall()
+    stats.update(coverage(centres))
     facets = [r[0] for r in con.execute("SELECT facet FROM root ORDER BY 1").fetchall()]
     stats["facets"] = facets
     stats["has_growth"] = bool(has_growth)

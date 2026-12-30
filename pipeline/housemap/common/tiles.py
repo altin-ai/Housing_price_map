@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,8 +47,8 @@ def build_pmtiles(
 ) -> Path:
     """Run tippecanoe once with a named layer (own zoom range) per input file."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = DATA_STAGE / "tippecanoe_tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
+    DATA_STAGE.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="tippecanoe_", dir=DATA_STAGE))  # unique per run: builds may run concurrently
     cmd = [
         tippecanoe_bin(), "-o", str(out), "--force", "--quiet",
         "--no-tile-size-limit", "--no-feature-limit", "--read-parallel",
@@ -63,7 +64,9 @@ def build_pmtiles(
     for lyr in layers:
         cmd.append("-L" + json.dumps({"file": str(lyr.path), "layer": lyr.id}, separators=(",", ":")))
     log(f"  tippecanoe -> {out.name} ({len(layers)} layers)")
-    subprocess.run(cmd, check=True)
-    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        subprocess.run(cmd, check=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     log(f"  wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")
     return out

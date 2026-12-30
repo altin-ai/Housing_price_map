@@ -112,7 +112,12 @@ One PMTiles file (more only if size demands it) with one **polygon layer per lev
     "quality": "observed",                 // "observed" | "survey" | "index" | "modeled"
     "files": [{ "id": "main", "url": "data/fr-dvf.pmtiles", "minzoom": 4, "maxzoom": 13 },
               { "id": "fine", "url": "data/fr-dvf-fine.pmtiles", "minzoom": 14, "maxzoom": 14 }],
-    "bounds": [-5.2, 41.3, 9.7, 51.2],
+    "bounds": [-5.2, 41.3, 9.7, 51.2],     // extent of the data, [west, south, east, north]: nothing lies outside it
+    "parts": [[-5.4, 41.0, -4.2, 42.3]],   // optional coarse mask of where the data is: boxes (about 0.5-1 degree
+                                           // tall) that together cover it, inside `bounds`. A view only counts as
+                                           // having this dataset when it overlaps a box, so the sea between two
+                                           // countries or distant territories do not. Omit when one box covers it
+                                           // (see `bounds.coverage`, which writes both)
     "period": "2022-01 .. 2024-12",
     "measure": "median sale price (small cells smoothed)",
     "layers": [{ "id": "h6", "kind": "hex", "file": "main", "res": 6, "minzoom": 8, "maxzoom": 9, "extend": 1,

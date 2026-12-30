@@ -53,6 +53,10 @@ def validate_entry(e: dict) -> None:
     w, s, ea, n = e["bounds"]
     if not (-180 <= w < ea <= 180 and -90 <= s < n <= 90):
         raise ValueError(f"bad bounds {e['bounds']}")
+    for part in e.get("parts", []):
+        pw, ps, pe, pn = part
+        if not (w <= pw < pe <= ea and s <= ps < pn <= n):
+            raise ValueError(f"part {part} is not inside bounds {e['bounds']}")
 
 
 def hex_entry(
@@ -61,7 +65,8 @@ def hex_entry(
 ) -> dict:
     return {
         "id": id, "name": name, "country": country, "kind": "hex", "quality": quality,
-        "files": files, "bounds": stats["bounds"], "period": period, "measure": measure,
+        "files": files, "bounds": stats["bounds"], **({"parts": stats["parts"]} if "parts" in stats else {}),
+        "period": period, "measure": measure,
         "layers": hex_layer_entries(layers), "metrics": hex_metrics(stats), "facets": manifest_facets(stats),
         "rows": stats["rows"], "source": source, "notes": notes,
     }

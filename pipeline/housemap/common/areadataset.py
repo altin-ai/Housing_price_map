@@ -118,13 +118,16 @@ def build_area_dataset(
 def area_entry(
     *, id: str, name: str, country: str, layers: list[AreaLayer], files: list[dict], bounds: list[float],
     measure: str, source: dict, period: str, quality: str, facets: dict | None = None, notes: str = "",
-    rows: int | None = None,
+    rows: int | None = None, parts: list[list[float]] | None = None,
 ) -> dict:
-    """Manifest entry for an area dataset. `facets` = {"types": [...], "beds": [...], "cross": bool}."""
+    """Manifest entry for an area dataset. `facets` = {"types": [...], "beds": [...], "cross": bool}.
+
+    `parts` is the coverage mask inside `bounds` (see `bounds.coverage`); omit when one box covers everything."""
     metrics = list(dict.fromkeys(m for l in layers for m in l.metrics))
     return {
         "id": id, "name": name, "country": country, "kind": "area", "quality": quality, "files": files,
-        "bounds": bounds, "period": period, "measure": measure, "layers": [l.to_json() for l in layers],
+        "bounds": bounds, **({"parts": parts} if parts else {}), "period": period, "measure": measure,
+        "layers": [l.to_json() for l in layers],
         "metrics": metrics, "facets": facets or {"types": [], "beds": [], "cross": False},
         **({"rows": rows} if rows is not None else {}), "source": source, "notes": notes,
     }
