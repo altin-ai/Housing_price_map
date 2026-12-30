@@ -1,0 +1,8 @@
+export { SearchBox, MAX_QUERY_LENGTH, default } from './SearchBox'
+export type { SearchBoxProps } from './SearchBox'
+export { createSearch, DEFAULT_BASE } from './createSearch'
+export type { Search, SearchHandle, SearchOptions, SearchState } from './createSearch'
+export { searchStrings, fmt, withLabels } from './strings'
+export type { SearchLabels } from './strings'
+export type { PlaceKind, SearchContext, Suggestion, SuggestionSource } from './types'
+export { loadRecents, addRecent, clearRecents } from './recents'
