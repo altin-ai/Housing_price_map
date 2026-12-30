@@ -76,7 +76,7 @@ export const en = {
   'metric.trn': 'Transit access',
   'metric.trn.desc': 'Nearby public-transport stops and services, from 0 to 100.',
   'metric.saf': 'Safety',
-  'metric.saf.desc': 'Higher is safer, from 0 to 100. Derived from official crime statistics where they are published.',
+  'metric.saf.desc': 'Higher is safer, from 0 to 100. For now an estimate for the whole country from its intentional homicide rate (UNODC); it says nothing about a single neighbourhood.',
   'metric.crm': 'Crime rate',
   'metric.crm.desc': 'Recorded crimes per 1,000 residents.',
 

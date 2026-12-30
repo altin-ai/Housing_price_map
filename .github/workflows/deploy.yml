@@ -47,6 +47,10 @@ jobs:
             src: pipeline/housemap/datasets/us_homes.py
             run: python -m housemap.datasets.us_homes --clean-raw
             minutes: 120
+          - id: world
+            src: pipeline/housemap/datasets/world*.py
+            run: python -m housemap.datasets.world --clean-raw
+            minutes: 30
           - id: gazetteer
             src: pipeline/housemap/datasets/gazetteer.py
             run: python -m housemap.datasets.gazetteer --clean-raw
@@ -83,9 +87,20 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  pipeline-tests:
+    # ci.yml does not run on main, so the pipeline tests gate the publish here
+    name: Data pipeline tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-pipeline
+      - run: python -m pytest -q
+        working-directory: pipeline
+
   site:
     name: Assemble and build the site
-    needs: data
+    needs: [data, pipeline-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

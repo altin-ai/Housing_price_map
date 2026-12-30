@@ -86,6 +86,13 @@ One PMTiles file (more only if size demands it) with one **polygon layer per lev
   (facets allowed). Omit a property when there is no data - never null/0 placeholders.
 * Optional `q` (0 = observed, 1 = survey / index, 2 = modeled estimate) and `u` (uncertainty, +/- %) let one layer mix
   qualities (the world layer does). The client draws `q = 2` translucent and labels it "Estimated".
+* **The fallback dataset.** The dataset with id `world` (`country: "ZZ"`, `quality: "modeled"`, see
+  [datasets/world.md](datasets/world.md)) holds one low-confidence feature per country, `id` = ISO 3166-1 alpha-2 (the UK
+  is split into `GB` = England and Wales, `GB-SCT` and `GB-NIR`). The client draws it first, under every other dataset, and
+  from zoom 6 (or from where a detailed dataset starts, if that is later) hides the features whose `id` equals the
+  `country` of an active dataset. A national dataset's `country` must therefore be the `id` of the world feature it
+  replaces (`uk-ppd` uses `GB`, which leaves Scotland and Northern Ireland estimated). A metric the detailed dataset does not
+  carry (`saf`) keeps the world value at every zoom.
 * Every layer declares `minzoom`/`maxzoom` (and optionally `extend`); finer levels are drawn on top of coarser ones
   and polygons without the active key are hidden by the `["has", key]` filter so the coarser level shows through.
   Ranges of consecutive levels should touch or overlap (e.g. county 5-8, ZIP 8-11, tract 11-14) so there is no zoom

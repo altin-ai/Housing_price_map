@@ -77,7 +77,7 @@ const es: Partial<Record<Key, string>> = {
   'metric.trn': 'Transporte público',
   'metric.trn.desc': 'Paradas y servicios de transporte público cercanos, de 0 a 100.',
   'metric.saf': 'Seguridad',
-  'metric.saf.desc': 'Cuanto más alto, más seguro, de 0 a 100. Se obtiene de las estadísticas oficiales de criminalidad cuando están publicadas.',
+  'metric.saf.desc': 'Cuanto más alto, más seguro, de 0 a 100. Por ahora es una estimación para todo el país a partir de su tasa de homicidios intencionales (UNODC); no dice nada de un barrio concreto.',
   'metric.crm': 'Tasa de criminalidad',
   'metric.crm.desc': 'Delitos registrados por cada 1000 habitantes.',
 

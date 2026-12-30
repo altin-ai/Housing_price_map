@@ -77,7 +77,7 @@ const de: Partial<Record<Key, string>> = {
   'metric.trn': 'ÖPNV-Anbindung',
   'metric.trn.desc': 'Haltestellen und Verbindungen des öffentlichen Nahverkehrs in der Nähe, von 0 bis 100.',
   'metric.saf': 'Sicherheit',
-  'metric.saf.desc': 'Höher bedeutet sicherer, von 0 bis 100. Abgeleitet aus amtlichen Kriminalitätsstatistiken, soweit diese veröffentlicht sind.',
+  'metric.saf.desc': 'Höher bedeutet sicherer, von 0 bis 100. Derzeit eine Schätzung für das ganze Land aus der Rate vorsätzlicher Tötungen (UNODC); über ein einzelnes Viertel sagt sie nichts aus.',
   'metric.crm': 'Kriminalitätsrate',
   'metric.crm.desc': 'Erfasste Straftaten pro 1.000 Einwohner.',
 

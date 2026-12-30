@@ -9,7 +9,8 @@ neighbourhoods and streets.
 ## What it does
 
 * **Heat map of any metric**, price by default: typical price, price per m², sales count, floor area, lot size,
-  price change, rent, income, price-to-income, owner-occupied share, vacancy, population and density.
+  price change, rent, income, price-to-income, owner-occupied share, vacancy, population and density, and a
+  country-level safety index.
   Metrics a dataset does not carry are shown disabled instead of being faked.
 * **Search** by address, postcode / zip code, city and neighbourhood with autocomplete, typo correction
   ("did you mean…") and recent searches. Cities and postcodes come from a bundled gazetteer that works offline;
@@ -36,13 +37,15 @@ Every area is drawn from the most detailed *open* data available for it, and the
 | England & Wales | Median sale price of recorded sales (HM Land Registry Price Paid Data), 2022–2025, by hexagonal cell; types only (no bedrooms or floor area in the source) | observed | Open Government Licence v3.0, OS OpenData |
 | Canada | Median owner-estimated dwelling value from the **2021 Census** by province, metro, municipality, tract and dissemination area; also rent, income, ownership and population | survey | Statistics Canada Open Licence, Open Government Licence – Canada |
 | United States | Zillow Home Value Index (typical mid-tier home value, monthly) by state, county and ZIP code, split by single-family / condo and by bedrooms, with 1- and 5-year change and Zillow rents; census tracts use American Community Survey values rescaled to Zillow's level; also income, price-to-income, ownership, vacancy, year built, population | index | Zillow Research (see the note below), U.S. Census Bureau (public domain) |
+| Every other country | A **model, not data**: typical home price and household income estimated from national income per person (World Bank, IMF) and household size (UN), plus population density and a homicide-based safety index. One value per country, drawn faded and labelled "Estimated"; the detailed data above replaces it from zoom 6. Scotland and Northern Ireland are estimated too | modeled | World Bank Open Data (CC BY 4.0), UN DESA (CC BY 3.0 IGO), IMF, Natural Earth |
 
 Things worth knowing before you rely on a number:
 
 * **Observed** means recorded sales. **Index** is a statistical estimate of a typical home's value (Zillow's index in the
   US), not a set of sale prices. **Survey** means what owners said their home was worth on census day, which is neither
   recent nor a sale price; the Canadian data is from 2021. **Estimated** (modelled) areas are drawn faded and labelled as
-  low confidence.
+  low confidence: outside the countries above the map shows a model that is typically within a factor of two of a
+  country's national median price, with the same value everywhere in the country, so it cannot tell neighbourhoods apart.
 * **Zillow's data terms.** Zillow publishes its research data under "© Zillow Group" without an explicit open licence on
   the data page. The site credits Zillow wherever it uses the data. If you republish a copy of the tiles, check
   [Zillow's terms of use](https://www.zillow.com/z/corp/terms/) first; the US dataset can be left out of a fork by
@@ -55,8 +58,9 @@ Things worth knowing before you rely on a number:
   exists for coarse cells only.
 * Canada has prices down to the municipality only (province, metro area and municipality); the finer census-tract and
   dissemination-area layers carry income, vacancy, population and density instead.
-* Walk, bike, transit and safety indexes are **not** available yet: the buttons are disabled rather than showing
-  proprietary Walk Score® numbers or invented ones.
+* Walk, bike and transit indexes are **not** available yet: the buttons are disabled rather than showing
+  proprietary Walk Score® numbers or invented ones. **Safety** exists at country level only, estimated from the
+  homicide rate (it counts violent deaths and says nothing about a neighbourhood).
 * Figures are indicative and are not valuations or advice.
 
 Per-dataset notes are in [`docs/datasets`](docs/datasets) and the pipeline ↔ web contract is in
@@ -87,7 +91,7 @@ Requirements: Node 24+, Python 3.11+, and [tippecanoe](https://github.com/felt/t
 cd pipeline
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-python -m housemap.datasets.uk_ppd --clean-raw      # also: fr_dvf, ca_census, us_homes, gazetteer
+python -m housemap.datasets.uk_ppd --clean-raw      # also: fr_dvf, ca_census, us_homes, world, gazetteer
 python -m housemap.assemble                         # merges build/ into web/public/data
 
 # 2. run the app
@@ -118,4 +122,8 @@ Crown copyright and database right; contains OS data © Crown copyright and data
 Royal Mail copyright and database right. Contains information licensed under the Open Government Licence v3.0.
 US home values and rents: [Zillow Research](https://www.zillow.com/research/data/) (Zillow Home Value Index and
 Observed Rent Index); US statistics and boundaries: U.S. Census Bureau (American Community Survey, TIGER). Canadian
-data adapted from Statistics Canada. The site is not endorsed by Zillow, the Census Bureau or Statistics Canada.
+data adapted from Statistics Canada. World estimates: [World Bank Open Data](https://data.worldbank.org) (GNI and GDP
+per capita, population density, homicide rate from UNODC; CC BY 4.0), United Nations, Department of Economic and Social
+Affairs, Population Division (2022), *Database on Household Size and Composition 2022* (CC BY 3.0 IGO), IMF World
+Economic Outlook (GDP per capita) and [Natural Earth](https://www.naturalearthdata.com) boundaries (public domain).
+The site is not endorsed by Zillow, the Census Bureau, Statistics Canada, the World Bank, the United Nations or the IMF.
